@@ -51,6 +51,7 @@ export const RoadSafetyCourseSchema = z.object({
 export const DriverLicenseSchema = z.object({
   licenseNumber: z.string().trim().optional().nullable(),
   originAuthority: z.string().trim().optional().nullable(),
+  category: z.string().trim().optional().nullable(),
   issueDate: z.string().trim().optional().nullable(),
   expirationDate: z.string().trim().optional().nullable(),
 }).optional().nullable();
@@ -568,6 +569,7 @@ const importRowSchema = z.object({
 
   licenseNumber: z.string().trim().max(80).optional(),
   licenseOrigin: z.string().trim().max(150).optional(),
+  licenseCategory: z.string().trim().max(20).optional(),
   licenseIssueDate: z.string().trim().max(40).optional(),
   licenseExpirationDate: z.string().trim().max(40).optional(),
 

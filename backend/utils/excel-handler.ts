@@ -26,10 +26,13 @@ const HEADER_SYNONYMS: Record<string, string[]> = {
     'propietario principal',
     'datos del propietario',
     'nom propietario',
+    'apellidos y nombres',
+    'nombres y apellidos',
+    'nombre completo',
     'titular',
   ],
   ownerDni: ['dni propietario', 'dni', 'd.n.i.', 'd.n.i propietario', 'doc identidad propietario', 'dni_propietario'],
-  ownerPhone: ['celular propietario', 'celular', 'telefono', 'teléfono', 'cel. propietario', 'telefono propietario'],
+  ownerPhone: ['celular del propietario', 'celular propietario', 'celular', 'telefono', 'teléfono', 'cel. propietario', 'telefono propietario'],
   ownerAddress: ['domicilio propietario', 'domicilio', 'direccion', 'dirección', 'direccion propietario', 'dir. propietario'],
 
   // Propietario 2
@@ -38,14 +41,14 @@ const HEADER_SYNONYMS: Record<string, string[]> = {
   owner2Phone: ['celular copropietario', 'telefono copropietario'],
 
   // Conductor
-  driverFullName: ['conductor', 'nombre conductor', 'apellidos y nombres conductor', 'chofer', 'nom conductor'],
+  driverFullName: ['apellidos y nombres del conductor', 'apellidos y nombres conductor', 'nombres y apellidos del conductor', 'nombre conductor', 'conductor', 'chofer', 'nom conductor'],
   driverDni: ['dni conductor', 'dni chofer', 'd.n.i conductor', 'doc conductor', 'dni_conductor'],
   driverPhone: ['celular conductor', 'cel. conductor', 'telefono conductor'],
   driverAddress: ['domicilio conductor', 'direccion conductor', 'dir conductor'],
 
   // Seguro (AFOCAT / SOAT)
-  insuranceEntity: ['afocat / soat', 'entidad seguro', 'seguro', 'tipo seguro', 'afocat', 'soat', 'empresa seguro'],
-  insurancePolicy: ['n° afocat/soat', 'n° poliza', 'poliza', 'póliza', 'nro poliza', 'cert seguro'],
+  insuranceEntity: ['afocat / soat', 'entidad afocat/soat', 'entidad prestadora', 'entidad aseguradora', 'entidad seguro', 'empresa seguro', 'tipo seguro', 'entidad', 'afocat', 'soat', 'seguro'],
+  insurancePolicy: ['numero de afocat', 'n° de afocat', 'n° afocat/soat', 'n° afocat soat', 'numero afocat soat', 'número afocat soat', 'numero de afocat/soat', 'n° poliza', 'poliza', 'póliza', 'nro poliza', 'cert seguro', 'certificado afocat soat'],
   insuranceIssueDate: ['emisión afocat/soat', 'emision afocat/soat', 'f. emision seguro', 'emision seguro', 'fecha emision soat'],
   insuranceExpirationDate: ['vencimiento afocat/soat', 'vcto afocat/soat', 'vencimiento seguro', 'f. vencimiento seguro', 'fecha caducidad soat', 'vence seguro', 'vence afocat'],
 
@@ -61,8 +64,9 @@ const HEADER_SYNONYMS: Record<string, string[]> = {
   courseExpirationDate: ['vencimiento curso', 'vcto curso', 'f. vencimiento curso', 'vence curso vial', 'vence curso'],
 
   // Licencia de Conducir (B-II-C)
-  licenseNumber: ['n° licencia', 'licencia', 'n° licencia b-ii-c', 'licencia b-ii-c', 'nro licencia', 'licencia conducir'],
-  licenseOrigin: ['procedencia licencia', 'municipalidad licencia', 'origen licencia', 'entidad licencia'],
+  licenseNumber: ['n° licencia de conducir', 'n° licencia', 'n° licencia b-ii-c', 'licencia b-ii-c', 'nro licencia', 'numero licencia', 'licencia conducir', 'licencia'],
+  licenseOrigin: ['procedencia de licencia', 'procedencia licencia', 'municipalidad licencia', 'origen licencia', 'entidad licencia', 'procedencia'],
+  licenseCategory: ['licencia de conducir cat', 'categoria de licencia', 'categoria licencia', 'cat licencia', 'clase de licencia', 'categoria', 'categoría'],
   licenseIssueDate: ['emisión licencia', 'emision licencia', 'f. emision licencia', 'fecha emision licencia'],
   licenseExpirationDate: ['vencimiento licencia', 'vcto licencia', 'f. vencimiento licencia', 'vence licencia'],
 };
@@ -76,6 +80,12 @@ function cleanHeader(rawHeader: string): string {
     .replace(/[_\-\/\.\,]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Deja sólo dígitos y corta en 8: una celda puede traer dos DNIs juntos. */
+function normalizarDni(valor: string): string {
+  const digitos = valor.replace(/\D/g, '');
+  return digitos.length > 8 ? digitos.slice(0, 8) : digitos;
 }
 
 // Analizar fechas con soporte de serial Excel, formato ISO, DD/MM/YYYY y preservación del valor original
@@ -137,21 +147,152 @@ export function parseDateFlexible(val: any): { parsed?: string; raw: string; isV
   return { raw: rawStr, isValid: false };
 }
 
-// Mapear cabeceras reales de una hoja con los campos canónicos
-function buildHeaderMapping(sheetHeaders: string[]): Record<string, string> {
-  const mapping: Record<string, string> = {};
+interface HeaderCell {
+  index: number;
+  /** Texto no vacío más cercano a la primera fila de datos. */
+  label: string;
+  /** Texto acumulado de la banda de cabecera (soporta 2 niveles). */
+  band: string;
+}
 
-  for (const rawCol of sheetHeaders) {
-    if (!rawCol || typeof rawCol !== 'string') continue;
-    const normalized = cleanHeader(rawCol);
+// En el padrón real, las columnas "EMISIÓN" y "VENCIMIENTO" se repiten: una
+// para el seguro (AFOCAT/SOAT) y otra para la licencia. Se resuelven por
+// posición respecto a la columna que abre el bloque de licencia.
+const GENERIC_EMISSION_LABELS = new Set(['emision', 'fecha emision', 'fecha de emision', 'emision fecha']);
+const GENERIC_EXPIRY_LABELS = new Set([
+  'vencimiento',
+  'venc',
+  'fecha vencimiento',
+  'fecha de vencimiento',
+  'vcto',
+  'fecha vcto',
+  'vence',
+]);
 
+/**
+ * Mapea cada campo canónico a su columna (índice) en la hoja.
+ *
+ * Se usa el índice y no el nombre de la cabecera porque los archivos reales
+ * traen cabeceras repetidas ("EMISIÓN", "VENCIMIENTO"): con nombres, la
+ * segunda columna pisaba a la primera y el seguro terminaba con las fechas de
+ * la licencia. Cuando una etiqueta puede pertenecer a varios campos gana el
+ * sinónimo más específico (el más largo).
+ */
+function buildHeaderMapping(headerCells: HeaderCell[]): Record<string, number> {
+  const mapping: Record<string, number> = {};
+  const candidates = new Map<string, number[]>();
+  const genericEmissions: number[] = [];
+  const genericExpiries: number[] = [];
+
+  for (const cell of headerCells) {
+    const label = cleanHeader(cell.label);
+    const band = cleanHeader(cell.band);
+    if (!label && !band) continue;
+
+    if (GENERIC_EMISSION_LABELS.has(label)) {
+      genericEmissions.push(cell.index);
+      continue;
+    }
+    if (GENERIC_EXPIRY_LABELS.has(label)) {
+      genericExpiries.push(cell.index);
+      continue;
+    }
+
+    // La banda sólo se usa cuando la celda más cercana está vacía (cabecera
+    // combinada); si no, contaminaría columnas vecinas del mismo grupo.
+    const texts = label ? [label] : [band];
+
+    let best: { key: string; score: number; length: number } | null = null;
     for (const [canonicalKey, synonyms] of Object.entries(HEADER_SYNONYMS)) {
-      if (synonyms.some((syn) => normalized === cleanHeader(syn) || normalized.includes(cleanHeader(syn)))) {
-        mapping[canonicalKey] = rawCol;
-        break;
+      for (const syn of synonyms) {
+        const cleanSyn = cleanHeader(syn);
+        if (!cleanSyn) continue;
+        for (const text of texts) {
+          const exact = text === cleanSyn;
+          const startsWith = !exact && text.startsWith(cleanSyn);
+          if (!exact && !startsWith && !text.includes(cleanSyn)) continue;
+          // Coincidir con el inicio de la etiqueta distingue "CONDUCTOR
+          // (Apellidos y Nombres)" de "PROPIETARIO (Apellidos y Nombres)".
+          const score = exact ? 3 : startsWith ? 2 : 1;
+          if (!best || score > best.score || (score === best.score && cleanSyn.length > best.length)) {
+            best = { key: canonicalKey, score, length: cleanSyn.length };
+          }
+        }
       }
     }
+
+    if (!best) continue;
+    const columnas = candidates.get(best.key) ?? [];
+    columnas.push(cell.index);
+    candidates.set(best.key, columnas);
   }
+
+  for (const [key, columnas] of candidates) {
+    mapping[key] = columnas[0];
+  }
+
+  // Nombre, DNI, domicilio y celular se repiten para propietario y conductor;
+  // el grupo de cabecera ("DATOS DEL CONDUCTOR") decide cuál es cuál.
+  const paresPropietarioConductor: Array<[string, string]> = [
+    ['ownerFullName', 'driverFullName'],
+    ['ownerDni', 'driverDni'],
+    ['ownerAddress', 'driverAddress'],
+    ['ownerPhone', 'driverPhone'],
+  ];
+
+  for (const [ownerKey, driverKey] of paresPropietarioConductor) {
+    if (mapping[driverKey] !== undefined) continue;
+    const columnas = candidates.get(ownerKey) ?? [];
+    const columnaConductor = columnas.find(
+      (columna) =>
+        columna !== mapping[ownerKey] && cleanHeader(headerCells[columna]?.band ?? '').includes('conductor')
+    );
+    if (columnaConductor !== undefined) mapping[driverKey] = columnaConductor;
+  }
+
+  // Las fechas genéricas ("EMISIÓN", "VENCIMIENTO") se repiten para seguro,
+  // revisión técnica, curso y licencia: la banda de la cabecera dice a cuál
+  // bloque pertenece cada columna.
+  const clasificarBanda = (banda: string): string | null => {
+    if (/afocat|soat|seguro/.test(banda)) return 'insurance';
+    if (/revision tecnica|citv|\brt\b/.test(banda)) return 'inspection';
+    if (/curso/.test(banda)) return 'course';
+    if (/licencia/.test(banda)) return 'license';
+    return null;
+  };
+
+  const asignarSiVacio = (key: string, columna: number) => {
+    if (mapping[key] === undefined) mapping[key] = columna;
+  };
+
+  const asignarFecha = (columna: number, tipo: 'emision' | 'vencimiento') => {
+    const grupo = clasificarBanda(cleanHeader(headerCells[columna]?.band ?? ''));
+    const sufijo = tipo === 'emision' ? 'IssueDate' : 'ExpirationDate';
+
+    if (grupo === 'insurance') asignarSiVacio(`insurance${sufijo}`, columna);
+    else if (grupo === 'inspection') asignarSiVacio(`inspection${sufijo}`, columna);
+    else if (grupo === 'course') asignarSiVacio(`course${sufijo}`, columna);
+    else if (grupo === 'license') asignarSiVacio(`license${sufijo}`, columna);
+  };
+
+  for (const columna of genericEmissions) asignarFecha(columna, 'emision');
+  for (const columna of genericExpiries) asignarFecha(columna, 'vencimiento');
+
+  // Sin banda reconocible: la primera columna genérica se toma como seguro y
+  // la última como licencia (orden habitual del padrón).
+  const asignarSinGrupo = (columnas: number[], tipo: 'emision' | 'vencimiento') => {
+    const pendientes = columnas.filter(
+      (columna) => clasificarBanda(cleanHeader(headerCells[columna]?.band ?? '')) === null
+    );
+    if (pendientes.length === 0) return;
+
+    const sufijo = tipo === 'emision' ? 'IssueDate' : 'ExpirationDate';
+    asignarSiVacio(`insurance${sufijo}`, pendientes[0]);
+    if (pendientes.length > 1) asignarSiVacio(`license${sufijo}`, pendientes[pendientes.length - 1]);
+  };
+
+  asignarSinGrupo(genericEmissions, 'emision');
+  asignarSinGrupo(genericExpiries, 'vencimiento');
 
   return mapping;
 }
@@ -197,6 +338,69 @@ function hojaAMatriz(worksheet: ExcelJS.Worksheet): any[][] {
   return filas;
 }
 
+function parsearReferencia(referencia: string): { fila: number; columna: number } {
+  const match = /^([A-Z]+)(\d+)$/.exec(referencia);
+  if (!match) return { fila: 0, columna: 0 };
+
+  let columna = 0;
+  for (const letra of match[1]) columna = columna * 26 + (letra.charCodeAt(0) - 64);
+  return { fila: Number(match[2]), columna };
+}
+
+/**
+ * Copia el texto de cada celda combinada a todo su rango. ExcelJS sólo
+ * devuelve el valor en la celda superior izquierda, y sin esto las cabeceras
+ * de grupo ("AFOCAT / SOAT", "DATOS DEL CONDUCTOR") no llegan a las columnas
+ * que agrupan.
+ */
+function expandirCeldasCombinadas(worksheet: ExcelJS.Worksheet, sheetArray: any[][]): void {
+  const merges = (worksheet.model.merges ?? []) as string[];
+
+  for (const rango of merges) {
+    const [inicio, fin] = rango.split(':');
+    const desde = parsearReferencia(inicio);
+    const hasta = parsearReferencia(fin);
+    if (!desde.fila || !hasta.fila) continue;
+
+    const valor = sheetArray[desde.fila - 1]?.[desde.columna - 1];
+    if (valor === undefined || valor === '') continue;
+
+    for (let fila = desde.fila; fila <= hasta.fila; fila++) {
+      const valores = sheetArray[fila - 1];
+      if (!valores) continue;
+      for (let columna = desde.columna; columna <= hasta.columna; columna++) {
+        if (valores[columna - 1] === undefined || valores[columna - 1] === '') {
+          valores[columna - 1] = valor;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Construye la banda de cabecera de cada columna con las filas anteriores al
+ * primer registro. `label` es la celda con texto más cercana a los datos y
+ * `band` el texto acumulado, útil cuando la cabecera está combinada en dos
+ * niveles y la celda inferior queda vacía por la combinación.
+ */
+function buildHeaderCells(sheetArray: any[][], dataStartRowIndex: number): HeaderCell[] {
+  const desde = Math.max(0, dataStartRowIndex - 3);
+  const filasDatos = sheetArray.slice(dataStartRowIndex, dataStartRowIndex + 5);
+  const columnCount = filasDatos.reduce((maximo, fila) => Math.max(maximo, fila?.length ?? 0), 0);
+
+  const cells: HeaderCell[] = [];
+  for (let c = 0; c < columnCount; c++) {
+    const textos: string[] = [];
+    for (let r = dataStartRowIndex - 1; r >= desde; r--) {
+      const valor = String(sheetArray[r]?.[c] ?? '').trim();
+      if (valor) textos.push(valor);
+    }
+    cells.push({ index: c, label: textos[0] ?? '', band: textos.join(' ') });
+  }
+
+  return cells;
+}
+
 // 1. Análisis y Previsualización Robusta de Excel
 export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPreviewResult> {
   const workbook = new ExcelJS.Workbook();
@@ -219,6 +423,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
 
   // Convertir a matriz de filas crudas para detectar cabeceras compuestas si existen
   const sheetArray: any[][] = hojaAMatriz(worksheet);
+  expandirCeldasCombinadas(worksheet, sheetArray);
   if (sheetArray.length === 0) {
     return {
       totalRows: 0,
@@ -233,34 +438,102 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     };
   }
 
-  // Detectar fila de cabecera (usualmente fila 0 o fila 1 si hay título institucional)
-  //
-  // No basta con que la fila contenga la palabra "padrón" o "placa": un título
-  // institucional del tipo "ACTEP - SISTEMA DE PADRÓN VEHICULAR" también la
-  // contiene y se confundía con la cabecera, de modo que la fila real de
-  // encabezados se tratarse como datos. La fila debe mapear al menos dos
-  // columnas canónicas para considerarse una cabecera.
-  let headerRowIndex = 0;
-  for (let r = 0; r < Math.min(sheetArray.length, 5); r++) {
-    const row = sheetArray[r];
-    const joined = row.map((cell) => cleanHeader(String(cell))).join(' ');
-    if (!joined.includes('padron') && !joined.includes('placa') && !joined.includes('propietario')) {
-      continue;
-    }
-    // Solo se acepta si la fila parece una cabecera real.
-    const mapeo = buildHeaderMapping(row.map((c) => String(c).trim()));
-    if (Object.keys(mapeo).length >= 2) {
-      headerRowIndex = r;
+  /**
+   * Detecta la primera fila de datos reales. El archivo de la asociación trae
+   * de una a siete filas de títulos institucionales y cabeceras combinadas en
+   * dos niveles; los registros se reconocen porque la fila trae un N° de
+   * padrón entero y una placa vehicular, y la siguiente mantiene el formato de
+   * placa en la misma columna. Todo lo anterior se descarta como cabecera.
+   */
+  const PLATE_REGEX = /^(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*\d)[A-Z0-9]{1,5}-[A-Z0-9]{1,5}$/;
+  const PADRON_REGEX = /^\d{1,4}$/;
+  const isPadronValue = (valor: string) =>
+    PADRON_REGEX.test(valor) && Number(valor) >= 1 && Number(valor) <= 2000;
+
+  let dataStartRowIndex = -1;
+  let padronColumnHint = -1;
+
+  for (let r = 0; r < sheetArray.length; r++) {
+    const cells = (sheetArray[r] || []).map((c) => String(c ?? '').trim().toUpperCase());
+    if (cells.filter(Boolean).length < 3) continue;
+
+    const plateColumn = cells.findIndex((c) => PLATE_REGEX.test(c));
+    if (plateColumn === -1) continue;
+
+    const padronColumn = cells.findIndex((c, i) => i !== plateColumn && isPadronValue(c));
+    if (padronColumn === -1) continue;
+
+    // La fila siguiente debe repetir el formato de placa: así se descartan
+    // títulos que casualmente mezclan un número con un texto tipo placa.
+    const nextCells = (sheetArray[r + 1] || []).map((c) => String(c ?? '').trim().toUpperCase());
+    if (nextCells.some((c) => c !== '') && !PLATE_REGEX.test(nextCells[plateColumn] || '')) continue;
+
+    dataStartRowIndex = r;
+    padronColumnHint = padronColumn;
+    break;
+  }
+
+  if (dataStartRowIndex === -1) {
+    return {
+      totalRows: 0,
+      validCount: 0,
+      requiresReviewCount: 0,
+      duplicateCount: 0,
+      conflictCount: 0,
+      formatErrorCount: 0,
+      toCreateCount: 0,
+      toUpdateCount: 0,
+      rows: [],
+    };
+  }
+
+  const headerCells = buildHeaderCells(sheetArray, dataStartRowIndex);
+  const headerMap = buildHeaderMapping(headerCells);
+
+  // La categoría de licencia suele venir fija en la cabecera combinada
+  // ("LICENCIA DE CONDUCIR CATEGORIA : B II C") en vez de en una columna.
+  let categoriaLicenciaPorDefecto = '';
+  for (const cell of headerCells) {
+    const categoria = cell.band.match(/categoria\s*:?\s*([ABC](?:\s*(?:-\s*)?(?:I{1,3}|IV|V))?\s*[ABC]?)/i);
+    if (categoria) {
+      categoriaLicenciaPorDefecto = categoria[1].replace(/\s+/g, ' ').trim().toUpperCase();
       break;
     }
   }
+  const rawRows = sheetArray.slice(dataStartRowIndex);
+  const columnCount = headerCells.length;
 
-  // Obtener nombres de columnas
-  const headerRow = sheetArray[headerRowIndex].map((c) => String(c).trim());
-  const headerMap = buildHeaderMapping(headerRow);
+  const valuesOfColumn = (column: number) =>
+    rawRows.slice(0, 10).map((row) => String(row?.[column] ?? '').trim().toUpperCase());
 
-  // Obtener filas de datos (a partir de headerRowIndex + 1)
-  const rawRows = sheetArray.slice(headerRowIndex + 1);
+  // Fallback: si la cabecera no alcanzó para mapear padrón o placa, se
+  // detectan por contenido (secuencia 1, 2, 3... y formato de placa).
+  if (headerMap.padronNumber === undefined) {
+    let bestColumn = padronColumnHint;
+    let bestScore = 0;
+    for (let c = 0; c < columnCount; c++) {
+      const valores = valuesOfColumn(c);
+      const score = valores.reduce((total, valor, i) => (Number(valor) === i + 1 ? total + 1 : total), 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestColumn = c;
+      }
+    }
+    if (bestColumn >= 0 && bestScore >= 2) headerMap.padronNumber = bestColumn;
+  }
+
+  if (headerMap.plate === undefined) {
+    let bestColumn = -1;
+    let bestScore = 0;
+    for (let c = 0; c < columnCount; c++) {
+      const score = valuesOfColumn(c).filter((valor) => PLATE_REGEX.test(valor)).length;
+      if (score > bestScore) {
+        bestScore = score;
+        bestColumn = c;
+      }
+    }
+    if (bestColumn >= 0 && bestScore >= 2) headerMap.plate = bestColumn;
+  }
 
   // Consultar vehículos existentes en la base de datos para clasificación
   const existingVehicles = await db.query.vehicles.findMany({
@@ -295,15 +568,22 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     const hasAnyContent = rawRow.some((val) => val !== null && val !== undefined && String(val).trim() !== '');
     if (!hasAnyContent) continue;
 
-    const rowObj: Record<string, any> = {};
-    headerRow.forEach((colName, colIdx) => {
-      rowObj[colName] = rawRow[colIdx] ?? '';
-    });
+    const getRaw = (canonicalKey: string): unknown => {
+      const col = headerMap[canonicalKey];
+      return col === undefined ? undefined : rawRow[col];
+    };
 
     const getVal = (canonicalKey: string): string => {
-      const col = headerMap[canonicalKey];
-      return col && rowObj[col] !== undefined ? String(rowObj[col]).trim() : '';
+      const valor = getRaw(canonicalKey);
+      return valor === null || valor === undefined ? '' : String(valor).trim();
     };
+
+    // Datos crudos de la fila para trazabilidad de la importación.
+    const rowObj: Record<string, any> = {};
+    headerCells.forEach((cell) => {
+      const clave = cell.label || `COL_${cell.index + 1}`;
+      rowObj[rowObj[clave] === undefined ? clave : `${clave} (col ${cell.index + 1})`] = rawRow[cell.index] ?? '';
+    });
 
     const padron = getVal('padronNumber').toUpperCase();
     const plate = getVal('plate').toUpperCase().replace(/[^A-Z0-9\-]/g, '');
@@ -314,39 +594,40 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
 
     // Propietarios
     const ownerFullName = getVal('ownerFullName');
-    const ownerDni = getVal('ownerDni').replace(/\D/g, '');
+    const ownerDni = normalizarDni(getVal('ownerDni'));
     const ownerPhone = getVal('ownerPhone');
     const ownerAddress = getVal('ownerAddress');
 
     const owner2FullName = getVal('owner2FullName');
-    const owner2Dni = getVal('owner2Dni').replace(/\D/g, '');
+    const owner2Dni = normalizarDni(getVal('owner2Dni'));
     const owner2Phone = getVal('owner2Phone');
 
     // Conductor
     const driverFullName = getVal('driverFullName');
-    const driverDni = getVal('driverDni').replace(/\D/g, '');
+    const driverDni = normalizarDni(getVal('driverDni'));
     const driverPhone = getVal('driverPhone');
     const driverAddress = getVal('driverAddress');
 
     // Documentación con evaluación flexible de fechas
     const insuranceEntity = getVal('insuranceEntity') || 'AFOCAT / SOAT';
     const insurancePolicy = getVal('insurancePolicy');
-    const insIssue = parseDateFlexible(rowObj[headerMap['insuranceIssueDate']]);
-    const insExp = parseDateFlexible(rowObj[headerMap['insuranceExpirationDate']]);
+    const insIssue = parseDateFlexible(getRaw('insuranceIssueDate'));
+    const insExp = parseDateFlexible(getRaw('insuranceExpirationDate'));
 
     const inspectionCenter = getVal('inspectionCenter') || 'CITV Autorizado';
     const inspectionCertificate = getVal('inspectionCertificate');
-    const citvIssue = parseDateFlexible(rowObj[headerMap['inspectionIssueDate']]);
-    const citvExp = parseDateFlexible(rowObj[headerMap['inspectionExpirationDate']]);
+    const citvIssue = parseDateFlexible(getRaw('inspectionIssueDate'));
+    const citvExp = parseDateFlexible(getRaw('inspectionExpirationDate'));
 
     const courseCertificate = getVal('courseCertificate');
-    const courseIssue = parseDateFlexible(rowObj[headerMap['courseIssueDate']]);
-    const courseExp = parseDateFlexible(rowObj[headerMap['courseExpirationDate']]);
+    const courseIssue = parseDateFlexible(getRaw('courseIssueDate'));
+    const courseExp = parseDateFlexible(getRaw('courseExpirationDate'));
 
     const licenseNumber = getVal('licenseNumber');
     const licenseOrigin = getVal('licenseOrigin');
-    const licIssue = parseDateFlexible(rowObj[headerMap['licenseIssueDate']]);
-    const licExp = parseDateFlexible(rowObj[headerMap['licenseExpirationDate']]);
+    const licenseCategory = getVal('licenseCategory') || categoriaLicenciaPorDefecto;
+    const licIssue = parseDateFlexible(getRaw('licenseIssueDate'));
+    const licExp = parseDateFlexible(getRaw('licenseExpirationDate'));
 
     // Omitir filas sin datos identificatorios
     if (!padron && !plate && !ownerFullName && !ownerDni) {
@@ -354,7 +635,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     }
 
     const issues: ImportIssue[] = [];
-    const rowIndex = headerRowIndex + idx + 2;
+    const rowIndex = idx + 1;
 
     // 1. Validaciones estructurales de campos obligatorios
     if (!padron) {
@@ -578,6 +859,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
       courseExpirationDate: courseExp.parsed,
       licenseNumber: licenseNumber || undefined,
       licenseOrigin: licenseOrigin || undefined,
+      licenseCategory: licenseCategory || undefined,
       licenseIssueDate: licIssue.parsed,
       licenseExpirationDate: licExp.parsed,
       classification,
@@ -711,6 +993,7 @@ export async function executeImportBatch(
           ? {
               licenseNumber: row.licenseNumber?.trim(),
               originAuthority: row.licenseOrigin?.trim(),
+              category: row.licenseCategory?.trim(),
               issueDate: row.licenseIssueDate,
               expirationDate: row.licenseExpirationDate,
             }

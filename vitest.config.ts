@@ -11,7 +11,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['backend/__tests__/**/*.test.ts'],
+    include: ['backend/__tests__/**/*.test.ts', 'frontend/src/**/*.test.ts'],
     setupFiles: ['./backend/__tests__/setup.ts'],
     globalSetup: ['./backend/__tests__/global-setup.ts'],
     // Los tests comparten una base de datos: se ejecutan en serie y en un

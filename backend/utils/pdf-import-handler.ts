@@ -33,6 +33,7 @@ export interface RawExtractedVehicle {
   courseExpirationDate?: string;
   licenseNumber?: string;
   licenseOrigin?: string;
+  licenseCategory?: string;
   licenseIssueDate?: string;
   licenseExpirationDate?: string;
   [key: string]: any;
@@ -281,6 +282,7 @@ export async function diagnoseAndStageExtractedRows(
       courseExpirationDate: courseExp.parsed,
       licenseNumber,
       licenseOrigin,
+      licenseCategory: raw.licenseCategory ? String(raw.licenseCategory).trim() : '',
       licenseIssueDate: licIssue.parsed,
       licenseExpirationDate: licExp.parsed,
       classification,

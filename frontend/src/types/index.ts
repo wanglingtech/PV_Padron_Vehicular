@@ -439,6 +439,7 @@ export interface ExcelImportRow {
 
   licenseNumber?: string;
   licenseOrigin?: string;
+  licenseCategory?: string;
   licenseIssueDate?: string;
   licenseExpirationDate?: string;
 

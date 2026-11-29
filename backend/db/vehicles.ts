@@ -70,6 +70,7 @@ export interface VehicleFullInput {
   driverLicense?: {
     licenseNumber?: string;
     originAuthority?: string;
+    category?: string;
     issueDate?: string;
     expirationDate?: string;
   };
@@ -613,6 +614,7 @@ export async function createVehicle(
         personId: driverId,
         licenseNumber: data.driverLicense.licenseNumber?.trim() || null,
         originAuthority: data.driverLicense.originAuthority?.trim() || null,
+        category: data.driverLicense.category?.trim() || null,
         issueDate: data.driverLicense.issueDate || null,
         expirationDate: data.driverLicense.expirationDate || null,
         isCurrent: true,
@@ -954,6 +956,7 @@ export async function updateVehicle(
           personId: driverId,
           licenseNumber: data.driverLicense.licenseNumber?.trim() || null,
           originAuthority: data.driverLicense.originAuthority?.trim() || null,
+          category: data.driverLicense.category?.trim() || null,
           issueDate: data.driverLicense.issueDate || null,
           expirationDate: data.driverLicense.expirationDate || null,
           isCurrent: true,

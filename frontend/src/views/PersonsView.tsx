@@ -17,6 +17,7 @@ import {
   Download,
 } from 'lucide-react';
 import { api } from '../api/client.ts';
+import { getRepository } from '../repository/index.ts';
 import { useToast } from '../components/common/Toast.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useDebounce } from '../hooks/useDebounce.ts';
@@ -68,7 +69,7 @@ export const PersonsView: React.FC<PersonsViewProps> = ({ onSelectVehicle }) => 
   const fetchPersons = async () => {
     try {
       setLoading(true);
-      const data = await api.getPersons({ search: debouncedSearch });
+      const data = await getRepository().persons.list({ search: debouncedSearch });
       setPersons(data);
     } catch (err: any) {
       showToast(err.message || 'Error al cargar directorio de personas', 'error');

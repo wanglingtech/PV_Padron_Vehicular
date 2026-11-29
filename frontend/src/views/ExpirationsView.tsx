@@ -15,7 +15,7 @@ import {
   Download,
 } from 'lucide-react';
 import { ExpirationItem } from '../types/index.ts';
-import { api } from '../api/client.ts';
+import { getRepository } from '../repository/index.ts';
 import { StatusBadge } from '../components/common/StatusBadge.tsx';
 import { useDebounce } from '../hooks/useDebounce.ts';
 import { Pagination } from '../components/common/Pagination.tsx';
@@ -41,7 +41,11 @@ export const ExpirationsView: React.FC<ExpirationsViewProps> = ({ onViewVehicle 
   const fetchExpirations = async () => {
     try {
       setLoading(true);
-      const data = await api.getExpirations({ timeframe, docType, search: debouncedSearch });
+      const data = await getRepository().documents.expirations({
+        timeframe,
+        docType,
+        search: debouncedSearch,
+      });
       setExpirations(data);
     } catch (err) {
       console.error('Error fetching expirations:', err);

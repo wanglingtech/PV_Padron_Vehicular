@@ -87,16 +87,28 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 
 **Objetivo:** operar en campo sin internet y sincronizar después.
 
-- [ ] Definir estrategia: **SQLite local** (Tauri/Capacitor) o **IndexedDB** (PWA).
-- [ ] Capa de repositorio abstracta (`LocalRepository` / `RemoteRepository`).
-- [ ] Esquema SQLite espejo del modelo principal.
-- [ ] Cola de operaciones pendientes (`outbox`) con idempotencia.
+- [x] Definir estrategia: **IndexedDB** para caché y cola local; **SQLite** (Tauri) para el almacén definitivo en escritorio/móvil.
+- [x] Capa de repositorio abstracta (`WebRepository` / `LocalRepository`) con contrato único.
+- [x] Caché de lecturas offline (IndexedDB, red primero con respaldo).
+- [x] Cola de operaciones pendientes (`outbox`) con idempotencia (UUID v7).
+- [x] Reenvío de la cola con aislamiento de fallos y trazabilidad por operación.
+- [x] URL base de la API configurable (`VITE_API_BASE_URL`) para el `.exe`.
+- [x] Vistas de solo lectura conectadas al repositorio (`PadronView`, `PersonsView`, `ExpirationsView`, `DashboardView`).
+- [x] Indicador de estado offline/sincronizando en la barra superior.
 - [ ] Resolución de conflictos (last-write-wins con auditoría o merge por campo).
-- [ ] Sincronización bidireccional al recuperar conexión.
-- [ ] Indicador de estado offline/sincronizando en la UI.
+- [ ] Escrituras encoladas automáticamente (requiere la política de conflictos).
+- [ ] Esquema SQLite espejo del modelo principal (`tauri-plugin-sql`).
 - [ ] Pruebas de corte de red y reconexión.
 
-**Decisión pendiente:** usar SQLite embebido en escritorio/móvil y mantener PostgreSQL como fuente de verdad central.
+**Decisión tomada:** PostgreSQL sigue siendo la fuente de verdad central; el
+dispositivo guarda una copia de trabajo con cola de cambios.
+
+**Detalle completo:** [`FASE-2-OFFLINE.md`](FASE-2-OFFLINE.md).
+
+**Estado del entorno:** Rust **1.100.0** instalado ✅; Build Tools de Visual Studio
+(MSVC 14.44) instalado ✅. El contenedor Tauri ya se puede compilar; falta
+generar el primer instalador y cerrar el almacén SQLite. Ver §5 del documento de
+la fase.
 
 ---
 
@@ -104,9 +116,10 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 
 **Objetivo:** aplicación instalable para oficina con acceso local.
 
-- [ ] Elegir **Tauri** (recomendado) o **Electron**.
-  - Tauri: binarios pequeños, menor RAM, Rust + WebView.
-  - Electron: ecosistema más amplio, mayor consumo.
+- [x] Elegir **Tauri v2** como contenedor (`.exe`, `.msi`, `.apk` con un solo frontend).
+- [x] Andamiaje `src-tauri/` con `tauri.conf.json`, bundling NSIS/MSI y CSP.
+- [x] Instalar toolchain (Rust 1.100 + MSVC 14.44).
+- [ ] Compilar el primer `.exe`.
 - [ ] Reutilizar la SPA y el cliente API.
 - [ ] SQLite local + sincronización.
 - [ ] Impresión directa de reportes.

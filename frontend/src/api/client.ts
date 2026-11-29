@@ -1,3 +1,4 @@
+import { apiFetch } from './http.ts';
 import {
   AuditLogItem,
   CurrentUser,
@@ -39,7 +40,7 @@ class ApiService {
     email: string,
     password: string
   ): Promise<{ user: CurrentUser; token: string }> {
-    const res = await fetch('/api/auth/login', {
+    const res = await apiFetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -53,7 +54,7 @@ class ApiService {
   }
 
   async logout(): Promise<void> {
-    await fetch('/api/auth/logout', {
+    await apiFetch('/api/auth/logout', {
       method: 'POST',
       credentials: 'include',
     });
@@ -61,7 +62,7 @@ class ApiService {
   }
 
   async me(): Promise<{ user: CurrentUser }> {
-    const res = await fetch('/api/auth/me', {
+    const res = await apiFetch('/api/auth/me', {
       headers: this.getHeaders(),
       credentials: 'include',
     });
@@ -76,7 +77,7 @@ class ApiService {
     currentPassword: string,
     newPassword: string
   ): Promise<{ success: boolean }> {
-    const res = await fetch('/api/auth/change-password', {
+    const res = await apiFetch('/api/auth/change-password', {
       method: 'POST',
       headers: this.getHeaders(),
       credentials: 'include',
@@ -96,7 +97,7 @@ class ApiService {
    * correos están registrados.
    */
   async requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
-    const res = await fetch('/api/auth/forgot-password', {
+    const res = await apiFetch('/api/auth/forgot-password', {
       method: 'POST',
       headers: this.getHeaders(),
       credentials: 'include',
@@ -111,7 +112,7 @@ class ApiService {
 
   /** Cambia la contraseña usando el token recibido por correo. */
   async resetPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string }> {
-    const res = await fetch('/api/auth/reset-password', {
+    const res = await apiFetch('/api/auth/reset-password', {
       method: 'POST',
       headers: this.getHeaders(),
       credentials: 'include',
@@ -143,7 +144,7 @@ class ApiService {
     if (params?.page) query.set('page', String(params.page));
     if (params?.limit) query.set('limit', String(params.limit));
 
-    const res = await fetch(`/api/vehicles?${query.toString()}`, {
+    const res = await apiFetch(`/api/vehicles?${query.toString()}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -154,7 +155,7 @@ class ApiService {
   }
 
   async getVehicleById(id: number): Promise<Vehicle> {
-    const res = await fetch(`/api/vehicles/${id}`, {
+    const res = await apiFetch(`/api/vehicles/${id}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -165,7 +166,7 @@ class ApiService {
   }
 
   async createVehicle(data: any): Promise<Vehicle> {
-    const res = await fetch('/api/vehicles', {
+    const res = await apiFetch('/api/vehicles', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -178,7 +179,7 @@ class ApiService {
   }
 
   async updateVehicle(id: number, data: any): Promise<Vehicle> {
-    const res = await fetch(`/api/vehicles/${id}`, {
+    const res = await apiFetch(`/api/vehicles/${id}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -192,7 +193,7 @@ class ApiService {
 
   // Baja lógica / Retiro
   async retireVehicle(id: number, data: { reason: string; withdrawalDate?: string }): Promise<Vehicle> {
-    const res = await fetch(`/api/vehicles/${id}/retire`, {
+    const res = await apiFetch(`/api/vehicles/${id}/retire`, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -206,7 +207,7 @@ class ApiService {
 
   // Reactivación
   async reactivateVehicle(id: number): Promise<Vehicle> {
-    const res = await fetch(`/api/vehicles/${id}/reactivate`, {
+    const res = await apiFetch(`/api/vehicles/${id}/reactivate`, {
       method: 'POST',
       headers: this.getHeaders(),
     });
@@ -228,7 +229,7 @@ class ApiService {
       effectiveDate?: string;
     }
   ): Promise<{ success: boolean; vehicleId: number; oldPadron: string; newPadron: string }> {
-    const res = await fetch(`/api/vehicles/${vehicleId}/padron/change`, {
+    const res = await apiFetch(`/api/vehicles/${vehicleId}/padron/change`, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -253,7 +254,7 @@ class ApiService {
     vehicleA: { id: number; oldPadron: string; newPadron: string; plate: string };
     vehicleB: { id: number; oldPadron: string; newPadron: string; plate: string };
   }> {
-    const res = await fetch('/api/vehicles/padron/swap', {
+    const res = await apiFetch('/api/vehicles/padron/swap', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -267,7 +268,7 @@ class ApiService {
 
   // Historial de Padrón
   async getVehiclePadronHistory(vehicleId: number): Promise<VehiclePadronHistoryItem[]> {
-    const res = await fetch(`/api/vehicles/${vehicleId}/padron-history`, {
+    const res = await apiFetch(`/api/vehicles/${vehicleId}/padron-history`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -277,9 +278,14 @@ class ApiService {
     return res.json();
   }
 
+  // Alias para compatibilidad con Repository
+  async getPadronHistory(vehicleId: number): Promise<VehiclePadronHistoryItem[]> {
+    return this.getVehiclePadronHistory(vehicleId);
+  }
+
   // Solicitudes de cambio de padrón
   async getPadronRequests(): Promise<PadronChangeRequestItem[]> {
-    const res = await fetch('/api/padron-requests', {
+    const res = await apiFetch('/api/padron-requests', {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -296,7 +302,7 @@ class ApiService {
     requestType: 'CHANGE' | 'SWAP';
     reason: string;
   }): Promise<PadronChangeRequestItem> {
-    const res = await fetch('/api/padron-requests', {
+    const res = await apiFetch('/api/padron-requests', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -312,7 +318,7 @@ class ApiService {
     requestId: number,
     data: { approved: boolean; rejectionReason?: string }
   ): Promise<any> {
-    const res = await fetch(`/api/padron-requests/${requestId}/review`, {
+    const res = await apiFetch(`/api/padron-requests/${requestId}/review`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -326,7 +332,7 @@ class ApiService {
 
   // Eliminación física (solo si se confirma)
   async deleteVehicle(id: number, confirmed: boolean = false): Promise<{ success: boolean; padronNumber: string }> {
-    const res = await fetch(`/api/vehicles/${id}?confirmed=${confirmed}`, {
+    const res = await apiFetch(`/api/vehicles/${id}?confirmed=${confirmed}`, {
       method: 'DELETE',
       headers: this.getHeaders(),
     });
@@ -343,7 +349,7 @@ class ApiService {
     if (params?.search) query.set('search', params.search);
     if (params?.status) query.set('status', params.status);
 
-    const res = await fetch(`/api/persons?${query.toString()}`, {
+    const res = await apiFetch(`/api/persons?${query.toString()}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -353,8 +359,32 @@ class ApiService {
     return res.json();
   }
 
+  async getPerson(id: number): Promise<Person> {
+    const res = await apiFetch(`/api/persons/${id}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al consultar persona' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  async createPerson(data: any): Promise<Person> {
+    const res = await apiFetch('/api/persons', {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al crear persona' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
   async updatePerson(id: number, data: Partial<Person>): Promise<Person> {
-    const res = await fetch(`/api/persons/${id}`, {
+    const res = await apiFetch(`/api/persons/${id}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -368,7 +398,7 @@ class ApiService {
 
   // Dashboard
   async getDashboardStats(): Promise<DashboardStats> {
-    const res = await fetch('/api/dashboard/stats', {
+    const res = await apiFetch('/api/dashboard/stats', {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -389,7 +419,7 @@ class ApiService {
     if (params?.docType) query.set('docType', params.docType);
     if (params?.search) query.set('search', params.search);
 
-    const res = await fetch(`/api/expirations?${query.toString()}`, {
+    const res = await apiFetch(`/api/expirations?${query.toString()}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -412,7 +442,7 @@ class ApiService {
     if (params?.limit) query.set('limit', String(params.limit));
     if (params?.offset) query.set('offset', String(params.offset));
 
-    const res = await fetch(`/api/audit-logs?${query.toString()}`, {
+    const res = await apiFetch(`/api/audit-logs?${query.toString()}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -424,7 +454,7 @@ class ApiService {
 
   // Importar
   async previewExcel(fileBase64: string, fileName?: string): Promise<ImportPreviewResult> {
-    const res = await fetch('/api/import/preview', {
+    const res = await apiFetch('/api/import/preview', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ fileBase64, fileName }),
@@ -444,7 +474,7 @@ class ApiService {
     reviewCount: number;
     skippedCount: number;
   }> {
-    const res = await fetch('/api/import/confirm', {
+    const res = await apiFetch('/api/import/confirm', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ rows }),
@@ -466,7 +496,7 @@ class ApiService {
     if (params?.search) query.set('search', params.search);
     if (params?.courseStatus) query.set('courseStatus', params.courseStatus);
 
-    const res = await fetch(`/api/drivers/courses?${query.toString()}`, {
+    const res = await apiFetch(`/api/drivers/courses?${query.toString()}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -485,7 +515,7 @@ class ApiService {
       expirationDate?: string;
     }
   ): Promise<any> {
-    const res = await fetch(`/api/drivers/${driverId}/course`, {
+    const res = await apiFetch(`/api/drivers/${driverId}/course`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -521,7 +551,7 @@ class ApiService {
       body = dataOrIdentifiers;
     }
 
-    const res = await fetch('/api/drivers/courses/bulk-sync', {
+    const res = await apiFetch('/api/drivers/courses/bulk-sync', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(body),
@@ -549,7 +579,7 @@ class ApiService {
     count: number;
     courseYear: number;
   }> {
-    const res = await fetch('/api/drivers/courses/process-ai-document', {
+    const res = await apiFetch('/api/drivers/courses/process-ai-document', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ fileBase64, mimeType, courseYear, fileName }),
@@ -563,7 +593,7 @@ class ApiService {
 
   // 7. Roles del Sistema y Matriz de Permisos (RBAC) en Base de Datos
   async getRoles(): Promise<any[]> {
-    const res = await fetch('/api/roles', {
+    const res = await apiFetch('/api/roles', {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -580,7 +610,7 @@ class ApiService {
     badgeColor?: string;
     permissions: Record<string, string>;
   }): Promise<any> {
-    const res = await fetch('/api/roles', {
+    const res = await apiFetch('/api/roles', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -601,7 +631,7 @@ class ApiService {
       permissions?: Record<string, string>;
     }
   ): Promise<any> {
-    const res = await fetch(`/api/roles/${id}`, {
+    const res = await apiFetch(`/api/roles/${id}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -614,7 +644,7 @@ class ApiService {
   }
 
   async deleteRole(id: string): Promise<any> {
-    const res = await fetch(`/api/roles/${id}`, {
+    const res = await apiFetch(`/api/roles/${id}`, {
       method: 'DELETE',
       headers: this.getHeaders(),
     });
@@ -627,11 +657,22 @@ class ApiService {
 
   // 8. Cuentas de Usuarios en Base de Datos
   async getUsers(): Promise<any[]> {
-    const res = await fetch('/api/users', {
+    const res = await apiFetch('/api/users', {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Error al listar usuarios' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  async getUser(id: number): Promise<any> {
+    const res = await apiFetch(`/api/users/${id}`, {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al consultar usuario' }));
       throw new Error(err.error);
     }
     return res.json();
@@ -645,7 +686,7 @@ class ApiService {
     assignedPadron?: string;
     isActive?: boolean;
   }): Promise<any> {
-    const res = await fetch('/api/users', {
+    const res = await apiFetch('/api/users', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -668,7 +709,7 @@ class ApiService {
       isActive?: boolean;
     }
   ): Promise<any> {
-    const res = await fetch(`/api/users/${id}`, {
+    const res = await apiFetch(`/api/users/${id}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -681,7 +722,7 @@ class ApiService {
   }
 
   async deleteUser(id: number | string): Promise<any> {
-    const res = await fetch(`/api/users/${id}`, {
+    const res = await apiFetch(`/api/users/${id}`, {
       method: 'DELETE',
       headers: this.getHeaders(),
     });
@@ -695,7 +736,7 @@ class ApiService {
   // --- PORTAL DE INICIO & CARTELERA DIGITAL ---
   async getPortalPosts(params?: { all?: boolean }): Promise<PortalPost[]> {
     const query = params?.all ? '?all=true' : '';
-    const res = await fetch(`/api/portal/posts${query}`, {
+    const res = await apiFetch(`/api/portal/posts${query}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -705,7 +746,7 @@ class ApiService {
   }
 
   async createPortalPost(data: Partial<PortalPost>): Promise<PortalPost> {
-    const res = await fetch('/api/portal/posts', {
+    const res = await apiFetch('/api/portal/posts', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -718,7 +759,7 @@ class ApiService {
   }
 
   async updatePortalPost(id: number, data: Partial<PortalPost>): Promise<PortalPost> {
-    const res = await fetch(`/api/portal/posts/${id}`, {
+    const res = await apiFetch(`/api/portal/posts/${id}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -731,7 +772,7 @@ class ApiService {
   }
 
   async deletePortalPost(id: number): Promise<{ success: boolean; id: number }> {
-    const res = await fetch(`/api/portal/posts/${id}`, {
+    const res = await apiFetch(`/api/portal/posts/${id}`, {
       method: 'DELETE',
       headers: this.getHeaders(),
     });
@@ -743,7 +784,7 @@ class ApiService {
   }
 
   async reorderPortalPosts(orderedIds: number[]): Promise<any> {
-    const res = await fetch('/api/portal/posts/reorder', {
+    const res = await apiFetch('/api/portal/posts/reorder', {
       method: 'PATCH',
       headers: this.getHeaders(),
       body: JSON.stringify({ orderedIds }),
@@ -758,7 +799,7 @@ class ApiService {
   // Agenda y Fechas Importantes
   async getPortalEvents(params?: { all?: boolean }): Promise<PortalEvent[]> {
     const query = params?.all ? '?all=true' : '';
-    const res = await fetch(`/api/portal/events${query}`, {
+    const res = await apiFetch(`/api/portal/events${query}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -768,7 +809,7 @@ class ApiService {
   }
 
   async createPortalEvent(data: Partial<PortalEvent>): Promise<PortalEvent> {
-    const res = await fetch('/api/portal/events', {
+    const res = await apiFetch('/api/portal/events', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -781,7 +822,7 @@ class ApiService {
   }
 
   async updatePortalEvent(id: number, data: Partial<PortalEvent>): Promise<PortalEvent> {
-    const res = await fetch(`/api/portal/events/${id}`, {
+    const res = await apiFetch(`/api/portal/events/${id}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
@@ -794,7 +835,7 @@ class ApiService {
   }
 
   async deletePortalEvent(id: number): Promise<{ success: boolean; id: number }> {
-    const res = await fetch(`/api/portal/events/${id}`, {
+    const res = await apiFetch(`/api/portal/events/${id}`, {
       method: 'DELETE',
       headers: this.getHeaders(),
     });
@@ -807,7 +848,7 @@ class ApiService {
 
   // Previsualización y diagnóstico de importación por PDF
   async previewPdf(fileBase64: string, fileName?: string): Promise<ImportPreviewResult> {
-    const res = await fetch('/api/import/preview-pdf', {
+    const res = await apiFetch('/api/import/preview-pdf', {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ fileBase64, fileName }),
@@ -834,7 +875,7 @@ class ApiService {
     } | null;
     summary: Record<string, number>;
   }> {
-    const res = await fetch('/api/backup/stats', {
+    const res = await apiFetch('/api/backup/stats', {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -846,7 +887,7 @@ class ApiService {
 
   // Descarga de respaldo en formato JSON o script SQL universal
   async downloadBackupFile(format: 'json' | 'sql'): Promise<void> {
-    const res = await fetch(`/api/backup/export?format=${format}`, {
+    const res = await apiFetch(`/api/backup/export?format=${format}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {
@@ -871,7 +912,7 @@ class ApiService {
 
   // Restauración o migración de base de datos
   async restoreBackup(backupData: any, mode: 'merge' | 'overwrite'): Promise<BackupRestoreResult> {
-    const res = await fetch('/api/backup/restore', {
+    const res = await apiFetch('/api/backup/restore', {
       method: 'POST',
       headers: this.getHeaders(),
       // `confirm` es obligatorio en el backend: una restauración puede vaciar
@@ -898,7 +939,7 @@ class ApiService {
     if (params?.page) query.set('page', String(params.page));
     if (params?.limit) query.set('limit', String(params.limit));
 
-    const res = await fetch(`/api/contacts?${query.toString()}`, {
+    const res = await apiFetch(`/api/contacts?${query.toString()}`, {
       headers: this.getHeaders(),
     });
     if (!res.ok) {

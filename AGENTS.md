@@ -10,6 +10,7 @@ Este repositorio es un **monolito modular** (React + Express + PostgreSQL) para 
 | [`.agents/database-rules.md`](.agents/database-rules.md) | Antes de cambiar el esquema o consultas. |
 | [`.agents/testing-rules.md`](.agents/testing-rules.md) | Antes de dar una tarea por terminada. |
 | [`.agents/docs-rules.md`](.agents/docs-rules.md) | Antes de crear o mover documentación. |
+| [`docs/markdown/FASE-2-OFFLINE.md`](docs/markdown/FASE-2-OFFLINE.md) | Antes de tocar la capa `frontend/src/repository/` o `src-tauri/`. |
 
 ## Reglas rápidas
 
@@ -47,6 +48,8 @@ npm run db:remove-demo-users  # eliminar las cuentas demo de la base
 - `backend/db/schema.ts` — modelo de datos (fuente de verdad).
 - `backend/db/vehicles.ts` y `padron-changes.ts` — lógica de negocio de datos.
 - `frontend/src/api/client.ts` — cliente HTTP tipado del frontend.
+- `frontend/src/repository/` — capa de datos abstracta: `web.ts` (API REST), `local.ts` (offline), `offline/` (caché IndexedDB y cola `outbox`).
+- `src-tauri/` — contenedor Tauri para `.exe`/`.msi`/`.apk` (requiere Rust; ver `docs/markdown/FASE-2-OFFLINE.md`).
 - `frontend/src/context/AuthContext.tsx` — sesión, roles y permisos (cliente).
 - `backend/middleware/auth.ts` — autenticación y RBAC (servidor).
 - `backend/__tests__/` — pruebas Vitest + Supertest (base `padron_vehicular_test`).

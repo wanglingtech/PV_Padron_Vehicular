@@ -1,0 +1,408 @@
+# Fase 2 — Offline y SQLite
+
+Estado: **en curso**. Esta página explica qué se construyó, cómo encaja con el
+resto del sistema, qué falta y por qué hay cosas bloqueadas.
+
+---
+
+## 1. Para qué sirve esta fase
+
+El sistema actual es una aplicación web: sin internet no hay forma de consultar
+el padrón ni de registrar una unidad. En una oficina de transporte eso es un
+problema real (cortes de red, inspecciones en campo, sedes sin enlace).
+
+La Fase 2 busca lo siguiente:
+
+1. **Leer sin conexión**: los datos consultados quedan guardados en el
+   dispositivo.
+2. **Escribir sin conexión** (pendiente de decisión): los cambios se guardan en
+   una cola local y se envían al servidor cuando vuelve la red.
+3. **Empaquetar** la misma interfaz como aplicación instalable de escritorio
+   (`.exe`) y de móvil (`.apk`).
+
+La regla que ordena todo: **PostgreSQL sigue siendo la fuente de verdad**. Lo
+local es una copia de trabajo con una cola de cambios, nunca un segundo cerebro.
+
+---
+
+## 2. Arquitectura
+
+```mermaid
+flowchart TD
+    UI["Vistas React<br/>(PadronView, PersonsView, ...)"]
+
+    subgraph Repo["Capa Repository (frontend/src/repository)"]
+        R["getRepository()"]
+        W["WebRepository"]
+        L["LocalRepository"]
+        C["Caché<br/>(IndexedDB)"]
+        O["Outbox<br/>(IndexedDB)"]
+    end
+
+    API["API REST<br/>Express"]
+    PG[("PostgreSQL")]
+    LS[("Almacenamiento local")]
+
+    UI --> R
+    R -->|navegador| W
+    R -->|"app empaquetada<br/>o ?offline=1"| L
+    W --> API
+    API --> PG
+    L --> C
+    L --> O
+    C --> LS
+    O --> LS
+    L -.->|lecturas con red| API
+    O -.->|reenvío al reconectar| API
+```
+
+La interfaz **no sabe** si está conectada. Solo pide el repositorio y llama a
+métodos de dominio (`vehicles.list`, `persons.create`, ...).
+
+---
+
+## 3. Qué se construyó
+
+### 3.1 Contrato (`frontend/src/repository/contracts.ts`)
+
+Define las operaciones por dominio: `vehicles`, `persons`, `documents`,
+`drivers`, `users`, `roles`, `audit`, `dashboard`, `portal`, `importExport` y
+`sync`.
+
+Los tipos de dominio **no se redefinen**: se importan de
+`frontend/src/types/index.ts`. Esto es intencional — un contrato paralelo se
+desincroniza del modelo real en cuestión de semanas.
+
+`VehiclePage` conserva la forma `{ vehicles, total, page, limit, totalPages }`
+porque es la que ya devuelve `GET /api/vehicles` y la que consumen las vistas.
+
+### 3.2 `WebRepository` (`frontend/src/repository/web.ts`)
+
+Envoltura fina sobre `api/client.ts`. No reimplementa lógica: adapta firmas y
+poco más. Sirve como especificación viva de lo que debe cumplir la variante
+local.
+
+### 3.3 `LocalRepository` (`frontend/src/repository/local.ts`)
+
+Offline-first:
+
+- **Lecturas**: red primero, caché como respaldo (`readWithFallback`). Si el
+  servidor no responde, devuelve la última copia conocida.
+- **Escrituras**: hoy exigen conexión y lanzan `RepositoryError(OFFLINE)` con un
+  mensaje claro. La cola existe y funciona, pero **todavía no se encola
+  automáticamente**: falta decidir la política de conflictos (ver §6).
+- **Usuarios y roles no se cachean**: son datos sensibles y cambian poco. Sin
+  conexión, la administración de cuentas queda deshabilitada a propósito.
+
+### 3.4 Caché (`frontend/src/repository/offline/cache.ts`)
+
+IndexedDB, dos motivos: guarda objetos (no solo texto), tiene cuota mucho mayor
+que `localStorage` y no bloquea la interfaz. Cada entrada lleva `updatedAt` para
+que la UI pueda avisar "datos de hace 2 horas" si se quiere.
+
+### 3.5 Cola de sincronización (`frontend/src/repository/offline/outbox.ts`)
+
+Garantías implementadas:
+
+| Garantía | Cómo |
+| :--- | :--- |
+| Idempotencia | `clientOperationId` (UUID **v7**, ordenable por tiempo) por operación. |
+| Orden | Se procesan por `createdAt` ascendente. |
+| Aislamiento de fallos | Un error marca esa operación como `FAILED` o `CONFLICT` y sigue con la siguiente. |
+| Trazabilidad | `attempts`, `lastError` y `serverResponse` en cada fila. |
+| Limpieza | `prune(días)` borra las sincronizadas antiguas. |
+
+Se usa UUID v7 y no v4 porque los 48 bits iniciales son la marca de tiempo: dos
+operaciones creadas en el mismo equipo quedan ordenadas sin contador extra.
+
+Estados: `PENDING → SYNCING → SYNCED | CONFLICT | FAILED`.
+
+### 3.6 URL de la API (`frontend/src/api/http.ts`)
+
+`apiFetch()` es el único punto de salida HTTP del cliente:
+
+- Sin `VITE_API_BASE_URL` → rutas relativas (web, mismo origen).
+- Con `VITE_API_BASE_URL` → prefijo absoluto para escritorio y móvil.
+
+Los 55 `fetch` de `api/client.ts` pasan por ahí. El tipado está en
+`frontend/src/vite-env.d.ts`.
+
+### 3.7 Indicador de conexión (`SyncStatusBadge`)
+
+`frontend/src/components/layout/SyncStatusBadge.tsx` se muestra en la barra
+superior cuando hace falta:
+
+| Situación | Aspecto | Acción |
+| :--- | :--- | :--- |
+| Sin red | Rojo, «Sin conexión» | Ninguna (los datos salen de la caché) |
+| Con red y pendientes | Ámbar, «N pendientes» | Al pulsar, intenta vaciar la cola |
+| Con red y cola vacía | No se muestra | — |
+
+Se oculta en la web conectada para no añadir ruido. Se refresca cada 15 s y al
+recibir los eventos `online`/`offline`.
+
+---
+
+## 4. Cómo se usa
+
+```ts
+import { getRepository } from '@/repository';
+
+const repo = getRepository();
+
+// Lectura: funciona con o sin red
+const { vehicles, total } = await repo.vehicles.list({ page: 1, limit: 20 });
+
+// Escritura: requiere conexión (por ahora)
+await repo.vehicles.create(datosDelFormulario);
+
+// Estado de la cola (solo en modo local)
+if (repo.capabilities.sync) {
+  const resumen = await repo.sync.summary();
+  console.log(`${resumen.pending} cambios pendientes`);
+}
+```
+
+`repo.capabilities` indica qué puede hacer el repositorio activo:
+
+| Capacidad | Web | Local |
+| :--- | :---: | :---: |
+| `offline` | ✗ | ✓ |
+| `sync` | ✗ | ✓ |
+| `attachments` | ✓ | ✗ |
+
+Para probar el modo offline en el navegador: abrir la app con `?offline=1`, o
+usar las DevTools → *Network* → *Offline*.
+
+### Migrar una vista
+
+1. Reemplazar `import { api } from '../api/client'` por
+   `import { getRepository } from '../repository'`.
+2. Cambiar `api.getVehicles(...)` por `getRepository().vehicles.list(...)`.
+3. Nada más: la forma de los datos es la misma.
+
+No hace falta migrar todo de golpe. Ya lo hacen `PadronView`, `PersonsView`,
+`ExpirationsView` y `DashboardView`; las vistas con escrituras siguen usando
+`api` hasta que se cierre la política de conflictos.
+
+---
+
+## 5. Empaquetado: `.exe` y `.apk`
+
+El contenedor es **Tauri v2** (`src-tauri/`): reutiliza el frontend React y
+produce binarios pequeños.
+
+| Archivo | Qué es |
+| :--- | :--- |
+| `src-tauri/tauri.conf.json` | Ventana, CSP, comandos de build y bundle (NSIS/MSI/APK). |
+| `src-tauri/Cargo.toml` | Dependencias Rust (hoy mínimas). |
+| `src-tauri/src/lib.rs` | Arranque del contenedor. |
+| `src-tauri/capabilities/default.json` | Permisos del WebView. |
+
+Configuración relevante:
+
+- `frontendDist: ../dist` → usa el build de Vite.
+- `devUrl: http://localhost:3000` → en desarrollo reutiliza `npm run dev`.
+- `targets: ["nsis", "msi"]` → instalador `.exe` (NSIS) y `.msi`, instalación
+  por usuario (sin pedir administrador). El `.apk` se genera aparte con
+  `npm run desktop:android` (Fase 4).
+
+### Estado del entorno
+
+| Pieza | Estado | Detalle |
+| :--- | :---: | :--- |
+| `rustup` + `cargo` | ✅ | Rust **1.100.0**, toolchain `stable-x86_64-pc-windows-msvc`. |
+| MSVC (Build Tools) | ⏳ | Se instala con el *workload* `VCTools` (≈3 GB, puede pedir UAC). Sin `link.exe` no hay `.exe`. |
+| Android SDK + NDK | ❌ | Solo para el `.apk`; previsto en la Fase 4. |
+
+> Ojo: `D:\Visual Studio 2022` es **SQL Server Management Studio**, no las
+> herramientas de C++. No sirve para compilar Tauri.
+
+Mientras no haya MSVC, `src-tauri/src/` contiene únicamente el arranque mínimo.
+Se retiró el código Rust que se había esbozado porque **no se podía compilar ni
+verificar**, y dejar código Rust roto en el repositorio es peor que no tenerlo.
+
+Para habilitar el escritorio:
+
+```bash
+# 1. Toolchain de Rust (si falta)
+winget install Rustlang.Rustup
+rustup default stable
+
+# 2. Build Tools de Visual Studio con el workload de C++
+winget install Microsoft.VisualStudio.2022.BuildTools \
+  --override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+
+# 3. Verificar
+rustc --version && cargo --version
+cargo check --manifest-path src-tauri/Cargo.toml
+
+# 4. Ejecutar la app de escritorio en modo desarrollo
+npm run desktop:dev
+
+# 5. Generar el instalador
+npm run desktop:build
+# → src-tauri/target/release/bundle/nsis/*.exe
+# → src-tauri/target/release/bundle/msi/*.msi
+```
+
+Para el `.apk` hacen falta además el Android SDK, el NDK y un emulador o
+dispositivo; se abordará en la Fase 4 (ver `ROADMAP.md`).
+
+### La app de escritorio necesita saber dónde está la API
+
+En la web, frontend y backend comparten origen y `/api/...` funciona. En el
+contenedor Tauri la página se sirve desde `tauri://localhost` (en Windows,
+`http://tauri.localhost`), así que una ruta relativa apunta al propio WebView,
+no al servidor.
+
+La solución es `VITE_API_BASE_URL`, centralizada en `frontend/src/api/http.ts`:
+
+```env
+# .env (solo para el build de escritorio/móvil)
+VITE_API_BASE_URL="http://localhost:3000"
+```
+
+- Vacía o ausente → mismo origen (comportamiento web actual, sin cambios).
+- Con valor → `apiFetch()` antepone la base a toda ruta que empiece por `/api`.
+
+El servidor debe permitir el origen del contenedor. Añadir a `CORS_ORIGIN`:
+
+```env
+CORS_ORIGIN="http://tauri.localhost,https://tauri.localhost,tauri://localhost"
+```
+
+Las cookies `HttpOnly` no viajan de forma fiable entre orígenes distintos; el
+cliente ya envía el token por `Authorization: Bearer`, que es el mecanismo
+previsto para escritorio y móvil.
+
+### ¿El `.exe` se actualiza solo cuando cambio el código?
+
+**No.** Un instalador es un artefacto compilado: es una foto del código en el
+momento del build. Cambiar un archivo `.tsx` no modifica un `.exe` ya generado.
+
+Hay tres escenarios distintos:
+
+| Escenario | ¿Se ve el cambio? | Cómo |
+| :--- | :--- | :--- |
+| Desarrollo (`npm run desktop:dev`) | Sí, al guardar | Tauri abre el frontend desde Vite; el HMR recarga la ventana. |
+| Web (`npm run dev` / despliegue) | Sí, al recargar | Es el mismo servidor; en producción hay que redesplegar. |
+| Instalador ya instalado en un equipo | **No** | Hay que reconstruir (`npm run desktop:build`) y volver a instalar la nueva versión. |
+
+Es decir: el `.exe` **no** se regenera solo. El flujo real de publicación es:
+
+```bash
+# 1. Subir la versión (debe coincidir en package.json y tauri.conf.json)
+#    tauri.conf.json → "version": "0.2.0"
+
+# 2. Reconstruir
+npm run desktop:build
+
+# 3. Distribuir el nuevo instalador
+#    src-tauri/target/release/bundle/nsis/Padrón Vehicular_0.2.0_x64-setup.exe
+```
+
+Si se quiere que los equipos se actualicen **sin reinstalar a mano**, hay que
+activar el *updater* de Tauri (`tauri-plugin-updater`), que descarga la nueva
+versión desde una URL de releases y verifica su firma. Eso requiere:
+
+1. Generar un par de claves de firma (`npx tauri signer generate`).
+2. Publicar los instaladores y un `latest.json` en un servidor o en GitHub
+   Releases.
+3. Añadir `tauri-plugin-updater` y declarar `plugins.updater.endpoints` en
+   `tauri.conf.json`.
+
+Está listado como pendiente en la Fase 3 del `ROADMAP.md`
+("Actualizaciones automáticas").
+
+---
+
+## 6. Decisiones
+
+### Tomadas
+
+| Decisión | Motivo |
+| :--- | :--- |
+| Tauri v2 como contenedor | Único que da `.exe`, `.apk` y `.ipa` reutilizando el frontend, con binarios pequeños. |
+| IndexedDB para caché y cola | Sin dependencias nuevas, cuota amplia, asíncrono. |
+| UUID v7 para idempotencia | Ordenable por tiempo; evita duplicados al reintentar. |
+| Usuarios/roles sin caché | Datos sensibles y de baja rotación. |
+| Importación/exportación solo en línea | El parseo vive en el backend; duplicarlo generaría dos reglas de negocio. |
+
+### Pendientes
+
+| Decisión | Opciones | Impacto |
+| :--- | :--- | :--- |
+| **Política de conflictos** | *last-write-wins* por `updatedAt` / merge por campo / revisión manual | Define si las escrituras pueden encolarse o si siempre exigen red. |
+| **SQLite real en escritorio** | `tauri-plugin-sql` | Las vistas ya hablan con `LocalRepository`; solo cambia la implementación del almacén. |
+| **Cifrado local** | SQLCipher | El padrón contiene datos personales (DNI, teléfono, dirección). |
+
+> **Aviso importante:** el instalador `.exe` todavía **no es funcional de forma
+> autónoma**. Abre la interfaz y ya sabe a qué servidor llamar si se compila con
+> `VITE_API_BASE_URL`, pero **no hay almacén local completo**: sin red solo se
+> ven las lecturas previamente cacheadas. Antes de distribuirlo hay que cerrar el
+> almacén SQLite local y la política de escrituras.
+
+---
+
+## 7. Siguientes pasos
+
+1. ~~Añadir `VITE_API_BASE_URL` al cliente HTTP~~ ✅ (`frontend/src/api/http.ts`).
+2. ~~Conectar las vistas de solo lectura a la capa `Repository`~~
+   ✅ (`PadronView`, `PersonsView`, `ExpirationsView`, `DashboardView`).
+3. Instalar MSVC (Build Tools) y validar `cargo check` en `src-tauri/`.
+4. Indicador de conexión y de cola pendiente en la barra superior.
+5. Decidir la política de conflictos y habilitar escrituras en cola.
+6. Portar el almacén a SQLite con `tauri-plugin-sql`.
+7. Pruebas de corte y reconexión (unitarias del `outbox` + E2E con `?offline=1`).
+8. Empaquetado en CI (job opcional por sistema operativo).
+
+---
+
+## 8. Archivos de esta fase
+
+```text
+frontend/src/repository/
+├── index.ts          # getRepository() y selección de entorno
+├── contracts.ts      # contrato Repository (puerto)
+├── types.ts          # paginación, outbox, errores, capacidades
+├── web.ts            # implementación conectada (API REST)
+├── local.ts          # implementación offline-first
+└── offline/
+    ├── database.ts   # apertura de IndexedDB y transacciones
+    ├── cache.ts      # lecturas con respaldo en caché
+    └── outbox.ts     # cola de operaciones y reenvío
+
+frontend/src/api/
+├── client.ts         # métodos de la API (usa apiFetch)
+└── http.ts           # base de la API (VITE_API_BASE_URL)
+
+frontend/src/vite-env.d.ts  # tipado de VITE_API_BASE_URL
+
+frontend/src/components/layout/SyncStatusBadge.tsx  # estado de conexión/cola
+
+src-tauri/
+├── tauri.conf.json   # ventana, CSP, bundle .exe/.msi/.apk
+├── Cargo.toml        # dependencias Rust
+├── build.rs          # generado por Tauri
+└── src/
+    ├── lib.rs        # arranque del contenedor
+    └── main.rs
+```
+
+---
+
+## 9. Verificación
+
+```bash
+npm run lint    # TypeScript estricto
+npm test        # Vitest + Supertest
+npm run build   # Vite + bundle del servidor
+cargo check --manifest-path src-tauri/Cargo.toml   # cuando MSVC esté instalado
+```
+
+Los cuatro deben pasar antes de dar por cerrado cualquier avance de esta fase.
+
+---
+
+[← Volver al índice de documentación](README.md) · [Roadmap](ROADMAP.md) · [Arquitectura](ARQUITECTURA_SISTEMA.md)

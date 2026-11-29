@@ -758,7 +758,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                       </td>
                     </tr>
                   ) : (
-                    paginatedRows.map((row) => {
+                    paginatedRows.map((row, rowPosition) => {
                       const isDuplicate = row.classification === 'DUPLICADO';
                       const isReview = row.classification === 'REQUIERE_REVISION';
                       const isConflict =
@@ -778,7 +778,8 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                           }`}
                         >
                           <td className="px-3.5 py-2.5 text-center font-mono text-slate-500 dark:text-slate-400">
-                            #{row.rowIndex}
+                            {/* Correlativo visual de la vista previa, no el N° de padrón. */}
+                            #{(currentPage - 1) * pageSize + rowPosition + 1}
                           </td>
 
                           {/* Padrón */}

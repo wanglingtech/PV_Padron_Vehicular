@@ -12,7 +12,7 @@ export const defaultCompanyBrand: CompanyBrandInfo = {
   name: 'ASOCIACIÓN CENTRAL DE TRANSPORTES EN MOTOTAXIS',
   subtitle: 'SISTEMA INTEGRAL DE GESTIÓN DE PADRÓN VEHICULAR',
   location: 'SAN JUAN DE LURIGANCHO - LIMA, PERÚ',
-  ruc: 'RUC: 20549281742',
+  ruc: '20549281742',
 };
 
 // Obtiene la configuración de marca guardada en localStorage o default
@@ -20,7 +20,13 @@ export function getStoredCompanyBrand(): CompanyBrandInfo {
   try {
     const raw = localStorage.getItem('padron_company_brand');
     if (raw) {
-      return { ...defaultCompanyBrand, ...JSON.parse(raw) };
+      const stored = JSON.parse(raw) as Partial<CompanyBrandInfo>;
+      // Compatibilidad: versiones anteriores guardaban el RUC con el prefijo
+      // "RUC:" y la interfaz ya lo muestra en el membrete.
+      if (typeof stored.ruc === 'string') {
+        stored.ruc = stored.ruc.replace(/^\s*RUC\s*:?\s*/i, '');
+      }
+      return { ...defaultCompanyBrand, ...stored };
     }
   } catch {
     // fallback
@@ -74,7 +80,10 @@ function addDocumentHeader(
   doc.setFont('helvetica', 'normal');
   doc.text(`${company.subtitle} | ${company.location}`, 34, 22);
   if (company.ruc) {
-    doc.text(`${company.ruc} | Registro Oficial`, 34, 26);
+    const rucLabel = company.ruc.toUpperCase().startsWith('RUC')
+      ? company.ruc
+      : `RUC: ${company.ruc}`;
+    doc.text(`${rucLabel} | Registro Oficial`, 34, 26);
   }
 
   // Título del reporte

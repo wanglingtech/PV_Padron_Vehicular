@@ -14,10 +14,30 @@ export default defineConfig(() => {
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Sólo se vigila el frontend: el backend se reinicia con `npm run dev`.
+      // Vigilar scripts, documentos o datos provoca caídas del watcher en
+      // Windows (EBUSY) cuando un archivo se crea o se borra mientras está en
+      // uso, y reinicios inútiles del navegador.
+      watch:
+        process.env.DISABLE_HMR === 'true'
+          ? null
+          : {
+              ignored: [
+                '**/node_modules/**',
+                '**/dist/**',
+                '**/coverage/**',
+                '**/.git/**',
+                '**/backend/**',
+                '**/scripts/**',
+                '**/docs/**',
+                '**/drizzle/**',
+                '**/e2e/**',
+                '**/api-tests/**',
+                '**/src-tauri/**',
+                '**/*.log',
+              ],
+            },
     },
   };
 });

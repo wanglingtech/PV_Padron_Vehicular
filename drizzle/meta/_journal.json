@@ -15,6 +15,13 @@
       "when": 1794423680959,
       "tag": "0001_yummy_stranger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795033659897,
+      "tag": "0002_bitter_harrier",
+      "breakpoints": true
     }
   ]
 }

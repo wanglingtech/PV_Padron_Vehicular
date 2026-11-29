@@ -3,6 +3,7 @@ import { Menu, Bell, CarFront, Sun, Moon, FileText } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useTheme } from '../../context/ThemeContext.tsx';
 import { PersonAvatar } from '../common/PersonAvatar.tsx';
+import { SyncStatusBadge } from './SyncStatusBadge.tsx';
 
 interface NavbarProps {
   onToggleSidebar: () => void;
@@ -48,6 +49,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2 shrink-0 flex-wrap justify-end">
+        {/* Estado de conexión y cola de sincronización (offline/escritorio) */}
+        <SyncStatusBadge />
+
         {/* Botón Global de Reportes PDF */}
         {onOpenPdfModal && (
           <button

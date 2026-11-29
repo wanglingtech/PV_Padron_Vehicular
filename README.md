@@ -492,6 +492,7 @@ La documentación vive en `docs/`, organizada en tres carpetas:
 | [`docs/markdown/MIGRACION_ARQUITECTURA.md`](docs/markdown/MIGRACION_ARQUITECTURA.md) | Cuándo y cómo separar backend, frontend y paquete compartido. |
 | [`docs/markdown/VERIFICACION.md`](docs/markdown/VERIFICACION.md) | Checklist de verificación y smoke test de la Fase 0. |
 | [`docs/markdown/ROADMAP.md`](docs/markdown/ROADMAP.md) | Fases y pendientes. |
+| [`docs/markdown/FASE-2-OFFLINE.md`](docs/markdown/FASE-2-OFFLINE.md) | Capa offline: caché, cola de sincronización y empaquetado Tauri. |
 | [`docs/markdown/DESPLIEGUE.md`](docs/markdown/DESPLIEGUE.md) | Vercel, Railway, Supabase/Neon. |
 | [`docs/markdown/CALIDAD.md`](docs/markdown/CALIDAD.md) | Indicadores de calidad y cómo medirlos. |
 | [`docs/markdown/SEGURIDAD.md`](docs/markdown/SEGURIDAD.md) | Modelo de amenazas y deuda técnica. |

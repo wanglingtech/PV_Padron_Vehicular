@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { Vehicle } from '../types/index.ts';
 import { api } from '../api/client.ts';
+import { getRepository } from '../repository/index.ts';
+import type {
+  VehicleDocumentFilter,
+  VehicleLifeFilter,
+} from '../repository/index.ts';
 import { StatusBadge } from '../components/common/StatusBadge.tsx';
 import { ResponsiveVehicleCard } from '../components/padron/ResponsiveVehicleCard.tsx';
 import { ConfirmModal } from '../components/common/ConfirmModal.tsx';
@@ -50,8 +55,8 @@ export const PadronView: React.FC<PadronViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [lifeStatusFilter, setLifeStatusFilter] = useState<string>('ACTIVO');
+  const [statusFilter, setStatusFilter] = useState<VehicleDocumentFilter>('all');
+  const [lifeStatusFilter, setLifeStatusFilter] = useState<VehicleLifeFilter>('ACTIVO');
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
@@ -69,7 +74,7 @@ export const PadronView: React.FC<PadronViewProps> = ({
   const fetchVehicles = async () => {
     try {
       setLoading(true);
-      const res = await api.getVehicles({
+      const res = await getRepository().vehicles.list({
         search: debouncedSearch,
         status: statusFilter,
         lifeStatus: lifeStatusFilter === 'ALL' ? undefined : lifeStatusFilter,
@@ -125,7 +130,7 @@ export const PadronView: React.FC<PadronViewProps> = ({
     showToast('Descargando padrón vehicular en formato Excel...', 'info');
   };
 
-  const statusPills = [
+  const statusPills: { id: VehicleDocumentFilter; label: string }[] = [
     { id: 'all', label: 'Todos los estados' },
     { id: 'vigente', label: 'Vigentes' },
     { id: 'proximo', label: 'Próximos a vencer' },
@@ -133,7 +138,7 @@ export const PadronView: React.FC<PadronViewProps> = ({
     { id: 'revision', label: 'Requiere revisión' },
   ];
 
-  const lifeStatusTabs = [
+  const lifeStatusTabs: { id: VehicleLifeFilter; label: string }[] = [
     { id: 'ACTIVO', label: 'Flota Activa' },
     { id: 'RETIRADO', label: 'Bajas / Retirados' },
     { id: 'ALL', label: 'Ver Todo el Histórico' },
@@ -321,7 +326,7 @@ export const PadronView: React.FC<PadronViewProps> = ({
                 <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider text-[11px]">
                   <tr>
                     <th
-                      className="cursor-pointer px-4 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                      className="cursor-pointer px-3 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                       onClick={() => handleSort('padronNumber')}
                     >
                       <div className="flex items-center gap-1.5">
@@ -330,7 +335,7 @@ export const PadronView: React.FC<PadronViewProps> = ({
                       </div>
                     </th>
                     <th
-                      className="cursor-pointer px-4 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                      className="cursor-pointer px-3 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                       onClick={() => handleSort('plate')}
                     >
                       <div className="flex items-center gap-1.5">
@@ -338,9 +343,9 @@ export const PadronView: React.FC<PadronViewProps> = ({
                         <ArrowUpDown size={12} className="text-slate-500 dark:text-slate-400" />
                       </div>
                     </th>
-                    <th className="px-4 py-3.5">Marca / Año</th>
+                    <th className="px-3 py-3.5">Marca / Año</th>
                     <th
-                      className="cursor-pointer px-4 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                      className="cursor-pointer px-3 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                       onClick={() => handleSort('owner')}
                     >
                       <div className="flex items-center gap-1.5">
@@ -348,9 +353,8 @@ export const PadronView: React.FC<PadronViewProps> = ({
                         <ArrowUpDown size={12} className="text-slate-500 dark:text-slate-400" />
                       </div>
                     </th>
-                    <th className="px-4 py-3.5">DNI Prop.</th>
                     <th
-                      className="cursor-pointer px-4 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
+                      className="cursor-pointer px-3 py-3.5 hover:bg-slate-100 dark:hover:bg-slate-800/60"
                       onClick={() => handleSort('driver')}
                     >
                       <div className="flex items-center gap-1.5">
@@ -358,10 +362,9 @@ export const PadronView: React.FC<PadronViewProps> = ({
                         <ArrowUpDown size={12} className="text-slate-500 dark:text-slate-400" />
                       </div>
                     </th>
-                    <th className="px-4 py-3.5">DNI Cond.</th>
-                    <th className="px-4 py-3.5">Estado Operativo</th>
-                    <th className="px-4 py-3.5">Documentos</th>
-                    <th className="px-4 py-3.5 text-right">Acciones</th>
+                    <th className="px-3 py-3.5">Estado Operativo</th>
+                    <th className="px-3 py-3.5">Documentos</th>
+                    <th className="px-3 py-3.5 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -376,19 +379,19 @@ export const PadronView: React.FC<PadronViewProps> = ({
                           isRetired ? 'bg-slate-50/60 dark:bg-slate-900/40 opacity-80' : ''
                         }`}
                       >
-                        <td className="px-4 py-3.5 font-bold text-blue-700 dark:text-blue-400">
+                        <td className="px-3 py-3.5 font-bold text-blue-700 dark:text-blue-400">
                           {v.padronNumber}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-semibold font-mono text-slate-900 dark:text-white tracking-wider">
                             {v.plate}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           <div className="font-semibold text-slate-900 dark:text-white">{v.brand}</div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">Año {v.modelYear}</div>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           <div className="flex items-center gap-2">
                             {primaryOwner && (
                               <PersonAvatar
@@ -399,8 +402,11 @@ export const PadronView: React.FC<PadronViewProps> = ({
                               />
                             )}
                             <div className="min-w-0">
-                              <span className="table-person-name inline-block rounded-md bg-slate-100 dark:bg-slate-200 px-2 py-0.5 font-bold text-slate-950 truncate max-w-[150px] shadow-2xs">
+                              <span className="table-person-name inline-block rounded-md bg-slate-100 dark:bg-slate-200 px-2 py-0.5 font-bold text-slate-950 truncate max-w-[130px] shadow-2xs">
                                 {primaryOwner ? primaryOwner.fullName : 'No asignado'}
+                              </span>
+                              <span className="mt-0.5 block font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                DNI {primaryOwner ? primaryOwner.dni : '—'}
                               </span>
                               {v.owners && v.owners.length > 1 && (
                                 <span className="block text-[10px] text-blue-700 dark:text-blue-400 font-semibold mt-0.5">
@@ -410,10 +416,7 @@ export const PadronView: React.FC<PadronViewProps> = ({
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-700 dark:text-slate-300 font-medium">
-                          {primaryOwner ? primaryOwner.dni : '-'}
-                        </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           <div className="flex items-center gap-2">
                             {v.driver && (
                               <PersonAvatar
@@ -424,16 +427,16 @@ export const PadronView: React.FC<PadronViewProps> = ({
                               />
                             )}
                             <div className="min-w-0">
-                              <span className="table-person-name inline-block rounded-md bg-slate-100 dark:bg-slate-200 px-2 py-0.5 font-bold text-slate-950 truncate max-w-[150px] shadow-2xs">
+                              <span className="table-person-name inline-block rounded-md bg-slate-100 dark:bg-slate-200 px-2 py-0.5 font-bold text-slate-950 truncate max-w-[130px] shadow-2xs">
                                 {v.driver ? v.driver.fullName : 'No asignado'}
+                              </span>
+                              <span className="mt-0.5 block font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                DNI {v.driver ? v.driver.dni : '—'}
                               </span>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-700 dark:text-slate-300 font-medium">
-                          {v.driver ? v.driver.dni : '-'}
-                        </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           {isRetired ? (
                             <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
                               RETIRADO
@@ -444,14 +447,14 @@ export const PadronView: React.FC<PadronViewProps> = ({
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3.5">
                           <StatusBadge
                             status={v.overallStatus.status}
                             label={v.overallStatus.label}
                             size="sm"
                           />
                         </td>
-                        <td className="px-4 py-3.5 text-right">
+                        <td className="px-3 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => onViewDetail(v.id)}

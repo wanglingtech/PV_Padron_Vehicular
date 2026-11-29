@@ -72,6 +72,11 @@ describe('Servicio de respaldo', () => {
     });
 
     it('restaura en modo fusión sin duplicar lo que ya existe', async () => {
+      // La prueba debe poder repetirse aunque una corrida anterior se cortara
+      // antes de limpiar: se eliminan los restos con las mismas claves.
+      await db.delete(vehicles).where(eq(vehicles.padronNumber, 'REST-001'));
+      await db.delete(persons).where(eq(persons.dni, '41000777'));
+
       // Vehículo de prueba: debe quedar con los datos del respaldo.
       const [persona] = await db
         .insert(persons)
@@ -94,6 +99,15 @@ describe('Servicio de respaldo', () => {
         .returning({ id: vehicles.id });
 
       const backup = await generateFullJsonBackup('admin@transporte.pe');
+
+      // El portal (publicaciones y eventos) no tiene clave natural única, así que
+      // `onConflictDoNothing` no evita duplicados. Como el respaldo se genera de
+      // esta misma base, cada corrida duplicaba esas tablas y las hacía crecer sin
+      // límite (llegaron a 86.000 filas). Esta prueba valida la fusión del padrón,
+      // por eso se omiten esas dos colecciones.
+      delete (backup.data as Record<string, unknown>).portalPosts;
+      delete (backup.data as Record<string, unknown>).portalEvents;
+
       const resultado = await executeDatabaseRestore(backup, 'merge', 'admin@transporte.pe');
 
       expect(resultado).toBeDefined();

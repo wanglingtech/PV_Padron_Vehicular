@@ -17,7 +17,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { DashboardStats, ExpirationItem } from '../types/index.ts';
-import { api } from '../api/client.ts';
+import { getRepository } from '../repository/index.ts';
 import { StatusBadge } from '../components/common/StatusBadge.tsx';
 import { StatCardsWithCharts } from '../components/dashboard/StatCardsWithCharts.tsx';
 
@@ -43,9 +43,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const fetchStats = async () => {
     try {
       setLoading(true);
+      const repo = getRepository();
       const [data, expData] = await Promise.all([
-        api.getDashboardStats(),
-        api.getExpirations({ timeframe: '60' }).catch(() => []),
+        repo.dashboard.stats(),
+        repo.documents.expirations({ timeframe: '60' }).catch(() => []),
       ]);
       setStats(data);
       setExpirations(expData);

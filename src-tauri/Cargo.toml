@@ -1,0 +1,35 @@
+[package]
+name = "padron-vehicular"
+version = "0.1.0"
+description = "Sistema de Padrón Vehicular - escritorio y móvil"
+authors = ["Equipo de Transporte"]
+license = "UNLICENSED"
+edition = "2024"
+rust-version = "1.85"
+
+# Contenedor nativo del frontend React/Vite (Fase 2).
+# Ver docs/markdown/FASE-2-OFFLINE.md
+
+[lib]
+name = "padron_vehicular_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-log = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Se incorporarán al implementar la base local:
+#   tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+#   tauri-plugin-fs = "2"
+#   tauri-plugin-notification = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

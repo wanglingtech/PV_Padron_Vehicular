@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './backend/app.ts';
@@ -7,11 +8,15 @@ import { createApp } from './backend/app.ts';
 async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
   const app = await createApp();
+  const server = http.createServer(app);
 
   // Integración Vite / Servidor de Archivos Estáticos
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      // En middlewareMode Vite abre un WebSocket propio en el puerto 24678.
+      // Al entregarle nuestro servidor HTTP reutiliza el puerto de la API y
+      // dos instancias de `npm run dev` dejan de chocar por ese puerto.
+      server: { middlewareMode: true, hmr: { server } },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -23,7 +28,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`Sistema de Padrón Vehicular ejecutándose en http://0.0.0.0:${PORT}`);
   });
 }

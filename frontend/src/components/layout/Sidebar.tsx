@@ -353,7 +353,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <span>Configurar membrete</span>
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                  {companyBrand.ruc ? `RUC ${companyBrand.ruc}` : 'Editar'}
+                  {companyBrand.ruc ? `RUC: ${companyBrand.ruc}` : 'Editar'}
                 </span>
               </button>
             </div>

@@ -14,6 +14,7 @@ Toda la documentación del Sistema de Padrón Vehicular en Markdown.
 | [MIGRACION_ARQUITECTURA.md](MIGRACION_ARQUITECTURA.md) | Cuándo y cómo separar backend, frontend y paquete compartido. |
 | [VERIFICACION.md](VERIFICACION.md) | Checklist de verificación y smoke test. |
 | [ROADMAP.md](ROADMAP.md) | Fases y pendientes. |
+| [FASE-2-OFFLINE.md](FASE-2-OFFLINE.md) | Arquitectura offline: caché, cola de sincronización y empaquetado Tauri. |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Vercel, Railway, Supabase/Neon. |
 | [CALIDAD.md](CALIDAD.md) | Indicadores de calidad y cómo medirlos. |
 | [SEGURIDAD.md](SEGURIDAD.md) | Modelo de amenazas y deuda técnica. |

@@ -129,6 +129,56 @@ Es la opción más limpia a largo plazo, pero implica refactor. Está en el road
 
 ---
 
+## Correo saliente (SMTP) — recuperación de contraseña
+
+El envío de correos reales (recuperación de contraseña vía `POST /api/auth/forgot-password`) requiere un servidor SMTP configurado. Si `SMTP_HOST` está vacío, el sistema entra en **modo simulación**: no envía correo, solo imprime el enlace de restablecimiento en la consola del servidor.
+
+### Opciones gratuitas y escalables
+
+| Proveedor | Free tier | SMTP_HOST | Notas |
+| :--- | :--- | :--- | :--- |
+| **Brevo** | 300 correos/día | `smtp-relay.brevo.com` | Requiere verificar el remitente; ideal para empezar sin costo. |
+| **Resend** | 100 correos/día | `smtp.resend.com` | Requiere dominio verificado; `SMTP_USER` es literalmente `resend`. |
+| **Gmail** | ~500/día (pruebas) | `smtp.gmail.com` | Usar **App Password** (no la contraseña de la cuenta). Solo para pruebas. |
+
+### Variables de entorno
+
+Añade al `.env` del servidor (valores de ejemplo con Brevo):
+
+```env
+SMTP_HOST="smtp-relay.brevo.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="tu-correo@tu-dominio.com"
+SMTP_PASSWORD="TU_CLAVE_SMTP_DE_BREVO"
+SMTP_FROM="no-reply@tu-dominio.com"
+SMTP_FROM_NAME="Sistema de Padrón Vehicular"
+APP_PUBLIC_URL="https://tu-dominio.com"
+```
+
+- `SMTP_PORT="587"` + `SMTP_SECURE="false"` → usa STARTTLS.
+- `SMTP_PORT="465"` + `SMTP_SECURE="true"` → TLS implícito.
+- `SMTP_FROM` debe coincidir con un remitente verificado en tu proveedor (Brevo/Resend exigen verificación de dominio o dirección).
+- `APP_PUBLIC_URL` se usa para construir el enlace de restablecimiento que llega al correo.
+
+### Pasos con Brevo (recomendado para inicio gratuito)
+
+1. Crea una cuenta en [Brevo](https://www.brevo.com/).
+2. Verifica tu dirección de correo como remitente (o verifica tu dominio completo).
+3. En la sección **SMTP & API**, obtén tu **SMTP login** y **SMTP password** (clave de SMTP, no la de la cuenta).
+4. Configura las variables de entorno arriba en tu proveedor de hosting (Railway, Render, etc.).
+5. Reinicia el servicio y prueba `POST /api/auth/forgot-password` con un correo real.
+6. Verifica que llegue el correo y que el enlace funcione.
+
+### Pasos con Gmail App Password (solo pruebas locales)
+
+1. Activa la verificación en 2 pasos en tu cuenta de Google.
+2. Genera una **Contraseña de aplicación** (16 caracteres) para "Correo".
+3. Configura `SMTP_USER` con tu correo Gmail y `SMTP_PASSWORD` con esa contraseña de 16 caracteres.
+4. No uses la contraseña normal de tu cuenta de Gmail: fallará la autenticación.
+
+---
+
 ## Dominio, HTTPS y seguridad
 
 - Vercel y Railway proveen HTTPS automático.

@@ -177,3 +177,10 @@ docs/prototipos/_capturas/
 docs/prototipos/shell/
 # Los prototypes usan .webp (no .png) para no inflar el historial de git.
 docs/**/*.png
+
+# -----------------------------------------------------------------------------
+# 13. Documentos reales de ejemplo (datos personales)  (CRÍTICO)
+# -----------------------------------------------------------------------------
+# El Excel y el PDF de la asociación traen DNI, domicilios y celulares reales.
+# Se usan solo para calibrar la importación en local y no se versionan.
+docs/ejemplos/

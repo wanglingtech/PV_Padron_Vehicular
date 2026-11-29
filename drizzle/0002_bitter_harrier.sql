@@ -1,0 +1,1 @@
+ALTER TABLE "driver_licenses" ADD COLUMN "category" text;

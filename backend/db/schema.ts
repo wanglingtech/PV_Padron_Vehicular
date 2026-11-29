@@ -147,6 +147,7 @@ export const driverLicenses = pgTable('driver_licenses', {
   personId: integer('person_id').references(() => persons.id, { onDelete: 'set null' }),
   licenseNumber: text('license_number'),
   originAuthority: text('origin_authority'), // Municipalidad / Procedencia
+  category: text('category'), // Categoría de licencia (ej. B II C)
   issueDate: text('issue_date'), // YYYY-MM-DD
   expirationDate: text('expiration_date'), // YYYY-MM-DD
   isCurrent: boolean('is_current').notNull().default(true),
