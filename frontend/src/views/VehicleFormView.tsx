@@ -67,7 +67,7 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
   const [driverAddress, setDriverAddress] = useState('');
 
   // AFOCAT / SOAT
-  const [insuranceEntity, setInsuranceEntity] = useState('AFOCAT REGIONAL');
+  const [insuranceEntity, setInsuranceEntity] = useState('');
   const [insurancePolicy, setInsurancePolicy] = useState('');
   const [insuranceIssueDate, setInsuranceIssueDate] = useState('');
   const [insuranceExpirationDate, setInsuranceExpirationDate] = useState('');
@@ -86,6 +86,7 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
   // Licencia de Conducir
   const [licenseNumber, setLicenseNumber] = useState('');
   const [licenseOrigin, setLicenseOrigin] = useState('');
+  const [licenseCategory, setLicenseCategory] = useState('');
   const [licenseIssueDate, setLicenseIssueDate] = useState('');
   const [licenseExpirationDate, setLicenseExpirationDate] = useState('');
 
@@ -154,6 +155,7 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
           if (v.driverLicense) {
             setLicenseNumber(v.driverLicense.licenseNumber || '');
             setLicenseOrigin(v.driverLicense.originAuthority || '');
+            setLicenseCategory(v.driverLicense.category || '');
             setLicenseIssueDate(v.driverLicense.issueDate || '');
             setLicenseExpirationDate(v.driverLicense.expirationDate || '');
           }
@@ -295,20 +297,21 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
           issueDate: insuranceIssueDate || undefined,
           expirationDate: insuranceExpirationDate || undefined,
         } : undefined,
-        technicalInspection: inspectionCenter || inspectionCertificate ? {
+        technicalInspection: inspectionCenter || inspectionCertificate || inspectionIssueDate || inspectionExpirationDate ? {
           centerName: inspectionCenter.trim() || undefined,
           certificateNumber: inspectionCertificate.trim() || undefined,
           issueDate: inspectionIssueDate || undefined,
           expirationDate: inspectionExpirationDate || undefined,
         } : undefined,
-        roadSafetyCourse: courseCertificate ? {
+        roadSafetyCourse: courseCertificate || courseIssueDate || courseExpirationDate ? {
           certificateNumber: courseCertificate.trim() || undefined,
           issueDate: courseIssueDate || undefined,
           expirationDate: courseExpirationDate || undefined,
         } : undefined,
-        driverLicense: licenseNumber ? {
+        driverLicense: licenseNumber || licenseCategory || licenseOrigin || licenseIssueDate || licenseExpirationDate ? {
           licenseNumber: licenseNumber.trim() || undefined,
           originAuthority: licenseOrigin.trim() || undefined,
+          category: licenseCategory.trim() || undefined,
           issueDate: licenseIssueDate || undefined,
           expirationDate: licenseExpirationDate || undefined,
         } : undefined,
@@ -1000,6 +1003,22 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
                       setIsDirty(true);
                     }}
                     className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Categoría de la Licencia
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. B II C"
+                    value={licenseCategory}
+                    onChange={e => {
+                      setLicenseCategory(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono uppercase focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
                   />
                 </div>
 

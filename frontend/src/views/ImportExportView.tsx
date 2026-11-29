@@ -250,40 +250,54 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
     if (!selectedRowForEdit) return;
 
     const formData = new FormData(e.currentTarget);
-    const padronNumber = (formData.get('padronNumber') as string)?.trim().toUpperCase() || '';
-    const plate = (formData.get('plate') as string)?.trim().toUpperCase() || '';
-    const brand = (formData.get('brand') as string)?.trim().toUpperCase() || 'BAJAJ';
-    const modelYear = parseInt(formData.get('modelYear') as string) || new Date().getFullYear();
-    const engineNumber = (formData.get('engineNumber') as string)?.trim() || '';
+    // Los campos sin input en el formulario se conservan tal cual: antes se
+    // sobrescribían con '' y la edición borraba curso, procedencia y fechas.
+    const texto = (name: string, actual: string): string => {
+      const valor = formData.get(name);
+      return valor === null ? actual : String(valor).trim();
+    };
 
-    const ownerFullName = (formData.get('ownerFullName') as string)?.trim() || '';
-    const ownerDni = (formData.get('ownerDni') as string)?.trim() || '';
-    const ownerPhone = (formData.get('ownerPhone') as string)?.trim() || '';
-    const ownerAddress = (formData.get('ownerAddress') as string)?.trim() || '';
+    const padronNumber = texto('padronNumber', selectedRowForEdit.padronNumber || '').toUpperCase();
+    const plate = texto('plate', selectedRowForEdit.plate || '').toUpperCase();
+    const brand = texto('brand', selectedRowForEdit.brand || '').toUpperCase();
+    const yearRaw = formData.get('modelYear');
+    const modelYear =
+      yearRaw === null ? selectedRowForEdit.modelYear || 0 : parseInt(String(yearRaw), 10) || 0;
+    const engineNumber = texto('engineNumber', selectedRowForEdit.engineNumber || '');
 
-    const driverFullName = (formData.get('driverFullName') as string)?.trim() || '';
-    const driverDni = (formData.get('driverDni') as string)?.trim() || '';
-    const driverPhone = (formData.get('driverPhone') as string)?.trim() || '';
-    const licenseNumber = (formData.get('licenseNumber') as string)?.trim() || '';
-    const licenseExpirationDate = (formData.get('licenseExpirationDate') as string)?.trim() || '';
+    const ownerFullName = texto('ownerFullName', selectedRowForEdit.ownerFullName || '');
+    const ownerDni = texto('ownerDni', selectedRowForEdit.ownerDni || '');
+    const ownerPhone = texto('ownerPhone', selectedRowForEdit.ownerPhone || '');
+    const ownerAddress = texto('ownerAddress', selectedRowForEdit.ownerAddress || '');
 
-    const insuranceEntity = (formData.get('insuranceEntity') as string)?.trim() || '';
-    const insurancePolicy = (formData.get('insurancePolicy') as string)?.trim() || '';
-    const insuranceExpirationDate = (formData.get('insuranceExpirationDate') as string)?.trim() || '';
+    const driverFullName = texto('driverFullName', selectedRowForEdit.driverFullName || '');
+    const driverDni = texto('driverDni', selectedRowForEdit.driverDni || '');
+    const driverPhone = texto('driverPhone', selectedRowForEdit.driverPhone || '');
+    const licenseNumber = texto('licenseNumber', selectedRowForEdit.licenseNumber || '');
+    const licenseExpirationDate = texto('licenseExpirationDate', selectedRowForEdit.licenseExpirationDate || '');
+    const licenseCategory = texto('licenseCategory', selectedRowForEdit.licenseCategory || '');
+    const licenseOrigin = texto('licenseOrigin', selectedRowForEdit.licenseOrigin || '');
+    const licenseIssueDate = texto('licenseIssueDate', selectedRowForEdit.licenseIssueDate || '');
 
-    const inspectionCenter = (formData.get('inspectionCenter') as string)?.trim() || '';
-    const inspectionCertificate = (formData.get('inspectionCertificate') as string)?.trim() || '';
-    const inspectionExpirationDate = (formData.get('inspectionExpirationDate') as string)?.trim() || '';
+    const insuranceEntity = texto('insuranceEntity', selectedRowForEdit.insuranceEntity || '');
+    const insurancePolicy = texto('insurancePolicy', selectedRowForEdit.insurancePolicy || '');
+    const insuranceIssueDate = texto('insuranceIssueDate', selectedRowForEdit.insuranceIssueDate || '');
+    const insuranceExpirationDate = texto('insuranceExpirationDate', selectedRowForEdit.insuranceExpirationDate || '');
 
-    const courseCertificate = (formData.get('courseCertificate') as string)?.trim() || '';
-    const courseExpirationDate = (formData.get('courseExpirationDate') as string)?.trim() || '';
+    const inspectionCenter = texto('inspectionCenter', selectedRowForEdit.inspectionCenter || '');
+    const inspectionCertificate = texto('inspectionCertificate', selectedRowForEdit.inspectionCertificate || '');
+    const inspectionIssueDate = texto('inspectionIssueDate', selectedRowForEdit.inspectionIssueDate || '');
+    const inspectionExpirationDate = texto('inspectionExpirationDate', selectedRowForEdit.inspectionExpirationDate || '');
+
+    const courseCertificate = texto('courseCertificate', selectedRowForEdit.courseCertificate || '');
+    const courseExpirationDate = texto('courseExpirationDate', selectedRowForEdit.courseExpirationDate || '');
 
     // Re-evaluar clasificación de la fila
     let classification = selectedRowForEdit.classification;
     const remainingIssues = [...(selectedRowForEdit.issues || [])];
 
     // Si padrón y placa ahora están presentes y válidos:
-    if (padronNumber && plate && ownerFullName && ownerDni) {
+    if (padronNumber && plate) {
       if (classification === 'ERROR_FORMATO' || classification === 'CONFLICTO') {
         classification = 'VALIDO';
       }
@@ -305,11 +319,16 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
       driverPhone,
       licenseNumber,
       licenseExpirationDate,
+      licenseCategory,
+      licenseOrigin,
+      licenseIssueDate,
       insuranceEntity,
       insurancePolicy,
+      insuranceIssueDate,
       insuranceExpirationDate,
       inspectionCenter,
       inspectionCertificate,
+      inspectionIssueDate,
       inspectionExpirationDate,
       courseCertificate,
       courseExpirationDate,
@@ -806,7 +825,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
 
                           {/* Marca / Año */}
                           <td className="px-3.5 py-2.5">
-                            <span className="font-medium text-slate-800 dark:text-slate-200">{row.brand || 'BAJAJ'}</span>
+                            <span className="font-medium text-slate-800 dark:text-slate-200">{row.brand || 'No registrado'}</span>
                             <span className="text-slate-500 dark:text-slate-400 text-[11px] ml-1">({row.modelYear || '-'})</span>
                           </td>
 
@@ -1155,7 +1174,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                   <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 border border-slate-200 dark:border-slate-700">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">Marca Comercial</span>
                     <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
-                      {selectedRowForDetail.brand || 'BAJAJ'}
+                      {selectedRowForDetail.brand || 'No registrado'}
                     </p>
                   </div>
                   <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 border border-slate-200 dark:border-slate-700">
@@ -1249,6 +1268,27 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                       </p>
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Categoría</span>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">
+                        {selectedRowForDetail.licenseCategory || 'No registrada'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Procedencia</span>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">
+                        {selectedRowForDetail.licenseOrigin || 'No registrada'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Emisión Licencia</span>
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">
+                        {selectedRowForDetail.licenseIssueDate || 'Sin fecha'}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1268,6 +1308,12 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">N° Póliza</span>
                         <p className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                           {selectedRowForDetail.insurancePolicy || '-'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Emisión Póliza</span>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          {selectedRowForDetail.insuranceIssueDate || 'Sin fecha'}
                         </p>
                       </div>
                       <div>
@@ -1296,6 +1342,12 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                         </p>
                       </div>
                       <div>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Emisión CITV</span>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          {selectedRowForDetail.inspectionIssueDate || 'Sin fecha'}
+                        </p>
+                      </div>
+                      <div>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">Vencimiento CITV</span>
                         <p className="font-semibold text-slate-800 dark:text-slate-200">
                           {selectedRowForDetail.inspectionExpirationDate || 'Sin fecha'}
@@ -1318,6 +1370,12 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">Vigencia</span>
                         <p className="font-semibold text-slate-800 dark:text-slate-200">
                           {selectedRowForDetail.courseExpirationDate || 'Sin fecha'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Emisión Curso</span>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200">
+                          {selectedRowForDetail.courseIssueDate || 'Sin fecha'}
                         </p>
                       </div>
                     </div>
@@ -1441,7 +1499,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                   </label>
                   <input
                     name="brand"
-                    defaultValue={selectedRowForEdit.brand || 'BAJAJ'}
+                    defaultValue={selectedRowForEdit.brand || ''}
                     placeholder="BAJAJ"
                     className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs uppercase focus:border-blue-500 focus:outline-none dark:text-white"
                   />
@@ -1456,7 +1514,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                   <input
                     name="modelYear"
                     type="number"
-                    defaultValue={selectedRowForEdit.modelYear || 2023}
+                    defaultValue={selectedRowForEdit.modelYear || ''}
                     className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
                   />
                 </div>
@@ -1584,6 +1642,43 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                     />
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Categoría de Licencia
+                    </label>
+                    <input
+                      name="licenseCategory"
+                      defaultValue={selectedRowForEdit.licenseCategory || ''}
+                      placeholder="B II C"
+                      className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono uppercase focus:border-blue-500 focus:outline-none dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Procedencia de Licencia
+                    </label>
+                    <input
+                      name="licenseOrigin"
+                      defaultValue={selectedRowForEdit.licenseOrigin || ''}
+                      className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Emisión Licencia (AAAA-MM-DD)
+                    </label>
+                    <input
+                      name="licenseIssueDate"
+                      defaultValue={selectedRowForEdit.licenseIssueDate || ''}
+                      placeholder="2022-12-31"
+                      className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
@@ -1595,7 +1690,8 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                     </label>
                     <input
                       name="insuranceEntity"
-                      defaultValue={selectedRowForEdit.insuranceEntity || 'AFOCAT REGIONAL'}
+                      defaultValue={selectedRowForEdit.insuranceEntity || ''}
+                      placeholder="AUTOSEGURO/AFOCAT"
                       className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
                     />
                   </div>
@@ -1608,6 +1704,18 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                       name="insurancePolicy"
                       defaultValue={selectedRowForEdit.insurancePolicy || ''}
                       className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono focus:border-blue-500 focus:outline-none dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Emisión Póliza
+                    </label>
+                    <input
+                      name="insuranceIssueDate"
+                      defaultValue={selectedRowForEdit.insuranceIssueDate || ''}
+                      placeholder="2025-06-30"
+                      className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
                     />
                   </div>
 
@@ -1644,6 +1752,18 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                       name="inspectionCertificate"
                       defaultValue={selectedRowForEdit.inspectionCertificate || ''}
                       className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-mono focus:border-blue-500 focus:outline-none dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Emisión CITV
+                    </label>
+                    <input
+                      name="inspectionIssueDate"
+                      defaultValue={selectedRowForEdit.inspectionIssueDate || ''}
+                      placeholder="2025-06-30"
+                      className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
                     />
                   </div>
 

@@ -3,6 +3,13 @@ import { vehicles, persons, insurances, technicalInspections, roadSafetyCourses,
 import { ExcelImportRow, ImportIssue, ImportPreviewResult, ImportRowClassification } from '../../frontend/src/types/index.ts';
 import { parseDateFlexible } from './excel-handler.ts';
 
+/** Un DNI de 7 dígitos viene de una celda numérica que perdió el cero inicial. */
+function normalizarDniPdf(valor: unknown): string {
+  const digitos = String(valor ?? '').replace(/\D/g, '');
+  if (digitos.length === 7) return `0${digitos}`;
+  return digitos.length > 8 ? digitos.slice(0, 8) : digitos;
+}
+
 export interface RawExtractedVehicle {
   padronNumber?: string;
   plate?: string;
@@ -85,30 +92,31 @@ export async function diagnoseAndStageExtractedRows(
 
     const padron = String(raw.padronNumber || '').trim().toUpperCase();
     const plate = String(raw.plate || '').trim().toUpperCase().replace(/[^A-Z0-9\-]/g, '');
-    const brand = String(raw.brand || 'BAJAJ').trim().toUpperCase();
-    const modelYear = parseInt(String(raw.modelYear || '2020')) || 2020;
+    // El PDF no trae marca ni año de modelo: no se inventan valores.
+    const brand = String(raw.brand || '').trim().toUpperCase();
+    const modelYear = parseInt(String(raw.modelYear ?? ''), 10) || 0;
     const engineNumber = raw.engineNumber ? String(raw.engineNumber).trim() : '';
 
     const ownerFullName = raw.ownerFullName ? String(raw.ownerFullName).trim() : '';
-    const ownerDni = raw.ownerDni ? String(raw.ownerDni).replace(/\D/g, '') : '';
+    const ownerDni = normalizarDniPdf(raw.ownerDni);
     const ownerPhone = raw.ownerPhone ? String(raw.ownerPhone).trim() : '';
     const ownerAddress = raw.ownerAddress ? String(raw.ownerAddress).trim() : '';
 
     const owner2FullName = raw.owner2FullName ? String(raw.owner2FullName).trim() : '';
-    const owner2Dni = raw.owner2Dni ? String(raw.owner2Dni).replace(/\D/g, '') : '';
+    const owner2Dni = normalizarDniPdf(raw.owner2Dni);
     const owner2Phone = raw.owner2Phone ? String(raw.owner2Phone).trim() : '';
 
     const driverFullName = raw.driverFullName ? String(raw.driverFullName).trim() : '';
-    const driverDni = raw.driverDni ? String(raw.driverDni).replace(/\D/g, '') : '';
+    const driverDni = normalizarDniPdf(raw.driverDni);
     const driverPhone = raw.driverPhone ? String(raw.driverPhone).trim() : '';
     const driverAddress = raw.driverAddress ? String(raw.driverAddress).trim() : '';
 
-    const insuranceEntity = raw.insuranceEntity ? String(raw.insuranceEntity).trim() : 'AFOCAT / SOAT';
+    const insuranceEntity = raw.insuranceEntity ? String(raw.insuranceEntity).trim() : '';
     const insurancePolicy = raw.insurancePolicy ? String(raw.insurancePolicy).trim() : '';
     const insIssue = parseDateFlexible(raw.insuranceIssueDate);
     const insExp = parseDateFlexible(raw.insuranceExpirationDate);
 
-    const inspectionCenter = raw.inspectionCenter ? String(raw.inspectionCenter).trim() : 'CITV Autorizado';
+    const inspectionCenter = raw.inspectionCenter ? String(raw.inspectionCenter).trim() : '';
     const inspectionCertificate = raw.inspectionCertificate ? String(raw.inspectionCertificate).trim() : '';
     const citvIssue = parseDateFlexible(raw.inspectionIssueDate);
     const citvExp = parseDateFlexible(raw.inspectionExpirationDate);
@@ -137,7 +145,12 @@ export async function diagnoseAndStageExtractedRows(
       issues.push({ field: 'plate', message: 'Placa vehicular no especificada en el documento.', severity: 'error' });
     }
     if (!ownerFullName) {
-      issues.push({ field: 'ownerFullName', message: 'Propietario no identificado en el extracto del PDF.', severity: 'warning' });
+      // El padrón en PDF sólo consigna al conductor: no es un dato faltante.
+      issues.push({
+        field: 'ownerFullName',
+        message: 'El documento no consigna propietario (sólo conductor); se completa al importar el padrón en Excel o al editar la unidad.',
+        severity: 'info',
+      });
     }
     if (ownerDni && ownerDni.length !== 8) {
       issues.push({ field: 'ownerDni', message: `DNI de propietario ("${ownerDni}") no posee 8 dígitos.`, severity: 'warning', rawValue: ownerDni });

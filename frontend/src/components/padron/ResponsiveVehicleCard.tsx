@@ -69,7 +69,7 @@ export const ResponsiveVehicleCard: React.FC<ResponsiveVehicleCardProps> = ({
             )}
           </div>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-            {vehicle.brand} • Año {vehicle.modelYear}
+            {vehicle.brand || 'Marca no registrada'} • Año {vehicle.modelYear || 'no registrado'}
           </p>
         </div>
 
@@ -165,7 +165,7 @@ export const ResponsiveVehicleCard: React.FC<ResponsiveVehicleCardProps> = ({
             {activeAccordion === 'vehiculo' && (
               <div className="bg-white dark:bg-slate-900 p-3 text-xs space-y-1 text-slate-600 dark:text-slate-300">
                 <p><strong className="text-slate-700 dark:text-slate-200">N.° de Motor:</strong> {vehicle.engineNumber || 'No registrado'}</p>
-                <p><strong className="text-slate-700 dark:text-slate-200">Marca / Año:</strong> {vehicle.brand} ({vehicle.modelYear})</p>
+                <p><strong className="text-slate-700 dark:text-slate-200">Marca / Año:</strong> {vehicle.brand || 'No registrada'} ({vehicle.modelYear || '-'})</p>
                 <p><strong className="text-slate-700 dark:text-slate-200">Placa Oficial:</strong> {vehicle.plate}</p>
               </div>
             )}

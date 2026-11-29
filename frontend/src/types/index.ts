@@ -65,6 +65,7 @@ export interface DriverLicense {
   id?: number;
   licenseNumber?: string | null;
   originAuthority?: string | null;
+  category?: string | null;
   issueDate?: string | null;
   expirationDate?: string | null;
   isCurrent?: boolean;

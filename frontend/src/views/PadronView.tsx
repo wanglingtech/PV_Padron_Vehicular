@@ -388,8 +388,8 @@ export const PadronView: React.FC<PadronViewProps> = ({
                           </span>
                         </td>
                         <td className="px-3 py-3.5">
-                          <div className="font-semibold text-slate-900 dark:text-white">{v.brand}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">Año {v.modelYear}</div>
+                          <div className="font-semibold text-slate-900 dark:text-white">{v.brand || 'No registrada'}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">Año {v.modelYear || 'no registrado'}</div>
                         </td>
                         <td className="px-3 py-3.5">
                           <div className="flex items-center gap-2">

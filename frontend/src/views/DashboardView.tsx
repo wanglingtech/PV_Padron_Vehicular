@@ -371,7 +371,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-700 dark:text-white whitespace-nowrap border border-transparent dark:border-slate-700">
                           {v.plate}
                         </span>
-                        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{v.brand}</span>
+                        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{v.brand || 'No registrada'}</span>
                       </div>
                       <p className="text-xs text-slate-700 dark:text-slate-300 truncate">
                         Prop: {v.primaryOwner?.fullName || 'No asignado'}

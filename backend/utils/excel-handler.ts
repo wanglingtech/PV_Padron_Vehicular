@@ -82,9 +82,11 @@ function cleanHeader(rawHeader: string): string {
     .trim();
 }
 
-/** Deja sólo dígitos y corta en 8: una celda puede traer dos DNIs juntos. */
+/** Deja sólo dígitos, completa el cero perdido en celdas numéricas y corta en 8. */
 function normalizarDni(valor: string): string {
   const digitos = valor.replace(/\D/g, '');
+  // Excel guarda 01234567 como número y lo convierte en 1234567.
+  if (digitos.length === 7) return `0${digitos}`;
   return digitos.length > 8 ? digitos.slice(0, 8) : digitos;
 }
 
@@ -587,9 +589,9 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
 
     const padron = getVal('padronNumber').toUpperCase();
     const plate = getVal('plate').toUpperCase().replace(/[^A-Z0-9\-]/g, '');
-    const brand = getVal('brand') || 'SIN MARCA';
+    const brand = getVal('brand');
     const yearRaw = Number(getVal('modelYear'));
-    const modelYear = !isNaN(yearRaw) && yearRaw >= 1980 && yearRaw <= new Date().getFullYear() + 2 ? yearRaw : 2020;
+    const modelYear = !isNaN(yearRaw) && yearRaw >= 1980 && yearRaw <= new Date().getFullYear() + 2 ? yearRaw : 0;
     const engineNumber = getVal('engineNumber');
 
     // Propietarios
@@ -609,12 +611,12 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     const driverAddress = getVal('driverAddress');
 
     // Documentación con evaluación flexible de fechas
-    const insuranceEntity = getVal('insuranceEntity') || 'AFOCAT / SOAT';
+    const insuranceEntity = getVal('insuranceEntity');
     const insurancePolicy = getVal('insurancePolicy');
     const insIssue = parseDateFlexible(getRaw('insuranceIssueDate'));
     const insExp = parseDateFlexible(getRaw('insuranceExpirationDate'));
 
-    const inspectionCenter = getVal('inspectionCenter') || 'CITV Autorizado';
+    const inspectionCenter = getVal('inspectionCenter');
     const inspectionCertificate = getVal('inspectionCertificate');
     const citvIssue = parseDateFlexible(getRaw('inspectionIssueDate'));
     const citvExp = parseDateFlexible(getRaw('inspectionExpirationDate'));
@@ -943,8 +945,8 @@ export async function executeImportBatch(
     const vehicleData = {
       padronNumber: padron,
       plate,
-      brand: (row.brand || 'SIN MARCA').trim().toUpperCase(),
-      modelYear: row.modelYear || 2020,
+      brand: (row.brand || '').trim().toUpperCase(),
+      modelYear: row.modelYear || 0,
       engineNumber: row.engineNumber?.trim() || undefined,
       requiresReview,
       reviewNotes,
@@ -963,7 +965,7 @@ export async function executeImportBatch(
             }
           : undefined,
       insurance:
-        row.insuranceEntity || row.insurancePolicy || row.insuranceExpirationDate
+        row.insuranceEntity || row.insurancePolicy
           ? {
               entityName: row.insuranceEntity?.trim() || 'AFOCAT',
               policyNumber: row.insurancePolicy?.trim(),
@@ -974,14 +976,14 @@ export async function executeImportBatch(
       technicalInspection:
         row.inspectionCertificate || row.inspectionCenter || row.inspectionExpirationDate
           ? {
-              centerName: row.inspectionCenter?.trim() || 'CITV Autorizado',
+              centerName: row.inspectionCenter?.trim() || undefined,
               certificateNumber: row.inspectionCertificate?.trim(),
               issueDate: row.inspectionIssueDate,
               expirationDate: row.inspectionExpirationDate,
             }
           : undefined,
       roadSafetyCourse:
-        row.courseCertificate || row.courseExpirationDate
+        row.courseCertificate || row.courseIssueDate || row.courseExpirationDate
           ? {
               certificateNumber: row.courseCertificate?.trim(),
               issueDate: row.courseIssueDate,

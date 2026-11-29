@@ -254,7 +254,7 @@ export const VehicleDetailView: React.FC<VehicleDetailViewProps> = ({
                 )}
               </div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-                {vehicle.brand} • Año: {vehicle.modelYear} • N.° Motor: {vehicle.engineNumber || 'No registrado'} • ID Interno Permanente #{vehicle.id}
+                {vehicle.brand || 'No registrada'} • Año: {vehicle.modelYear || '-'} • N.° Motor: {vehicle.engineNumber || 'No registrado'} • ID Interno Permanente #{vehicle.id}
               </p>
             </div>
           </div>

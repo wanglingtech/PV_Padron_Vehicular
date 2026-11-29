@@ -480,8 +480,8 @@ export async function createVehicle(
       .values({
         padronNumber: padron,
         plate: plate,
-        brand: (data.brand || 'SIN MARCA').trim().toUpperCase(),
-        modelYear: Number(data.modelYear) || new Date().getFullYear(),
+        brand: (data.brand || '').trim().toUpperCase(),
+        modelYear: Number(data.modelYear) || 0,
         engineNumber: data.engineNumber?.trim() || null,
         status: data.status || 'ACTIVO',
         driverId,
@@ -607,7 +607,11 @@ export async function createVehicle(
 
     if (
       data.driverLicense &&
-      (data.driverLicense.licenseNumber || data.driverLicense.expirationDate)
+      (data.driverLicense.licenseNumber ||
+        data.driverLicense.category ||
+        data.driverLicense.originAuthority ||
+        data.driverLicense.issueDate ||
+        data.driverLicense.expirationDate)
     ) {
       await db.insert(driverLicenses).values({
         vehicleId: newVehicle.id,
@@ -711,18 +715,24 @@ export async function updateVehicle(
     if (current.plate !== plate) {
       auditEntries.push({ fieldName: 'Placa', oldValue: current.plate, newValue: plate });
     }
-    if (current.brand !== data.brand.trim()) {
+
+    // Una reimportación sin marca ni año (por ejemplo la nómina en PDF) no debe
+    // borrar los datos que ya se cargaron desde el Excel.
+    const brandFinal = data.brand?.trim() || current.brand;
+    const modelYearFinal = Number(data.modelYear) || current.modelYear;
+
+    if (current.brand !== brandFinal) {
       auditEntries.push({
         fieldName: 'Marca',
         oldValue: current.brand,
-        newValue: data.brand.trim(),
+        newValue: brandFinal,
       });
     }
-    if (current.modelYear !== Number(data.modelYear)) {
+    if (current.modelYear !== modelYearFinal) {
       auditEntries.push({
         fieldName: 'Año Modelo',
         oldValue: String(current.modelYear),
-        newValue: String(data.modelYear),
+        newValue: String(modelYearFinal),
       });
     }
 
@@ -798,8 +808,8 @@ export async function updateVehicle(
       .set({
         padronNumber: padron,
         plate: plate,
-        brand: data.brand.trim(),
-        modelYear: Number(data.modelYear),
+        brand: brandFinal,
+        modelYear: modelYearFinal,
         engineNumber: data.engineNumber?.trim() || null,
         driverId,
         requiresReview: Boolean(data.requiresReview),
@@ -950,7 +960,13 @@ export async function updateVehicle(
     // Actualizar Licencia
     if (data.driverLicense) {
       await db.delete(driverLicenses).where(eq(driverLicenses.vehicleId, id));
-      if (data.driverLicense.licenseNumber || data.driverLicense.expirationDate) {
+      if (
+        data.driverLicense.licenseNumber ||
+        data.driverLicense.category ||
+        data.driverLicense.originAuthority ||
+        data.driverLicense.issueDate ||
+        data.driverLicense.expirationDate
+      ) {
         await db.insert(driverLicenses).values({
           vehicleId: id,
           personId: driverId,
