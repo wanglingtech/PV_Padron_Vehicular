@@ -21,6 +21,7 @@ Toda la documentación del Sistema de Padrón Vehicular en Markdown.
 | [TESTING.md](TESTING.md) | Estrategia de pruebas. |
 | [CONTRIBUCION.md](CONTRIBUCION.md) | Flujo de trabajo y convenciones. |
 | [MANUAL_USUARIO.md](MANUAL_USUARIO.md) | Manual de uso de la interfaz. |
+| [guias/](guias/README.md) | Guías paso a paso del `.env` (PostgreSQL, JWT, SMTP, Gemini, notificaciones, escritorio) y del despliegue gratuito con demo separado. |
 
 ## Carpetas hermanas
 
@@ -28,6 +29,7 @@ Toda la documentación del Sistema de Padrón Vehicular en Markdown.
 | :--- | :--- |
 | [`../prototipos/`](../prototipos/) | Prototipos de UI de cada módulo (HTML, SVG, WebP). |
 | [`../screenshots/`](../screenshots/) | Capturas de pantalla en formato WebP. |
+| [`guias/`](guias/README.md) | Configuración del `.env` explicada paso a paso. |
 
 Las políticas de documentación (dónde va cada cosa, convenciones de imágenes) están
 en [`.agents/docs-rules.md`](../../.agents/docs-rules.md).

@@ -108,11 +108,7 @@ Y en el servidor habilitar CORS para el dominio de Vercel.
 2. Despliega el repositorio como servicio Node.
 3. Build: `npm run build` · Start: `npm start`.
 4. Usa `DATABASE_URL` o las variables `SQL_*` del addon.
-5. Railway inyecta `PORT`; el código actual usa `3000` fijo. **Ajuste pendiente:**
-
-   ```ts
-   const PORT = Number(process.env.PORT) || 3000;
-   ```
+5. Railway inyecta `PORT`; el servidor ya lo respeta (`Number(process.env.PORT) || 3000`).
 
 ---
 
@@ -126,6 +122,111 @@ Vercel no ejecuta un servidor Express persistente tal cual. Requiere:
 - Usar una base gestionada con pool compatible con serverless (Neon/Supabase con pooler).
 
 Es la opción más limpia a largo plazo, pero implica refactor. Está en el roadmap.
+
+---
+
+## Opción D — Demo público gratuito (Neon + Render)
+
+> Guía detallada: [`guias/07-despliegue-gratuito-y-demo.md`](guias/07-despliegue-gratuito-y-demo.md).
+
+Para presentar el sistema completo sin pagar infraestructura. **No requiere
+cambiar código**: es el mismo build, con los entornos separados por variables.
+
+### ¿Supabase, Neon o Firebase?
+
+| Servicio | ¿Sirve para el backend? | Nota |
+| :--- | :--- | :--- |
+| **Neon** | Sí: PostgreSQL gratuito. | Se suspende por inactividad y **despierta solo** al recibir una conexión. Es la mejor opción para un portafolio. |
+| **Supabase** | Sí: PostgreSQL gratuito. | Muy completo (Auth, Storage), pero el plan gratuito **pausa** el proyecto tras varios días sin uso y hay que reactivarlo desde el panel. |
+| **Firebase** | No, no es un reemplazo directo. | Es NoSQL (Firestore); este sistema es relacional (Drizzle + joins + reportes SQL). Migrarlo sería reescribir la capa de datos. Sus Cloud Functions además requieren plan Blaze (con tarjeta). |
+
+**Recomendación:** Neon para la base y Render para la API + frontend. Ambos
+tienen plan gratuito y se escalan cambiando de plan, sin tocar el código.
+
+### 1. Base de datos en Neon
+
+1. Crea un proyecto en <https://neon.tech> (plan gratuito).
+2. Copia del panel: host, base, usuario y contraseña.
+3. Crea un archivo **`.env.prod`** en la raíz (está ignorado por Git):
+
+   ```env
+   SQL_HOST="ep-xxxx.region.aws.neon.tech"
+   SQL_PORT="5432"
+   SQL_USER="neondb_owner"
+   SQL_PASSWORD="..."
+   SQL_DB_NAME="neondb"
+   SQL_SSL="true"
+   SQL_ADMIN_USER="neondb_owner"
+   SQL_ADMIN_PASSWORD="..."
+   JWT_SECRET="<64 caracteres aleatorios>"
+   AUTH_DEV_MODE="false"
+   SEED_DEMO_DATA="true"        # demo público
+   ALLOW_DEMO_ACCOUNTS="true"   # demo público
+   APP_PUBLIC_URL="https://tu-servicio.onrender.com"
+   ```
+
+4. Aplica el esquema a esa base sin tocar tu `.env` local:
+
+   ```powershell
+   $env:DOTENV_CONFIG_PATH=".env.prod"
+   npm run db:push
+   Remove-Item Env:\DOTENV_CONFIG_PATH
+   ```
+
+### 2. API + frontend en Render
+
+El repositorio incluye `render.yaml`.
+
+1. En Render: **New → Blueprint** y selecciona el repositorio.
+2. Render crea el servicio `padron-vehicular` con:
+   - Build: `npm install && npm run build`
+   - Start: `npm start`
+   - Health check: `/api/health`
+3. En el panel, completa las variables marcadas como `sync: false` con los
+   mismos valores de `.env.prod`. Para el demo, `SEED_DEMO_DATA=true` y
+   `ALLOW_DEMO_ACCOUNTS=true` ya vienen definidos en el blueprint.
+4. El servicio sirve frontend y API en la misma URL, así que no hay CORS.
+
+### 3. Cuentas: demo para el portafolio, admin para el entorno real
+
+Los comandos actúan sobre la base que indique `DOTENV_CONFIG_PATH`.
+
+```powershell
+# Crear el administrador en la base remota
+$env:DOTENV_CONFIG_PATH=".env.prod"
+npm run admin:create
+Remove-Item Env:\DOTENV_CONFIG_PATH
+
+# Eliminar las cuentas demo (solo en un entorno real)
+$env:DOTENV_CONFIG_PATH=".env.prod"
+npm run db:remove-demo-users
+Remove-Item Env:\DOTENV_CONFIG_PATH
+```
+
+- **Demo público:** no ejecutes `db:remove-demo-users`; deja las cuentas de
+  ejemplo y `ALLOW_DEMO_ACCOUNTS=true`.
+- **Entorno real:** `SEED_DEMO_DATA=false`, `ALLOW_DEMO_ACCOUNTS=false`, crea
+  el administrador y elimina las cuentas demo.
+
+### 4. Separación de entornos
+
+| Entorno | Archivo / panel | Base | Flags |
+| :--- | :--- | :--- | :--- |
+| Local | `.env` | PostgreSQL local | `SEED_DEMO_DATA=false` (o `true` si quieres demo) |
+| Demo público | `.env.prod` + variables de Render | Neon (proyecto demo) | `SEED_DEMO_DATA=true`, `ALLOW_DEMO_ACCOUNTS=true`, `AUTH_DEV_MODE=false` |
+| Real | Variables de Render (u otro servicio) | Neon (proyecto real) | todo `false` + admin real |
+
+Nunca apuntes el demo público a la base real: si alguien borra o edita datos,
+solo afecta al proyecto demo.
+
+### 5. Límites del plan gratuito
+
+- Render **duerme** el servicio por inactividad: el primer acceso tarda unos
+  segundos y el programador de notificaciones no corre mientras duerme.
+- Neon **suspende** la base por inactividad y la despierta al conectar; puede
+  tardar un momento en el primer acceso.
+- Para un portafolio es suficiente. Al crecer: cambiar de plan en Render/Neon
+  o mover el servicio a Railway, sin cambios de código.
 
 ---
 

@@ -405,4 +405,53 @@ Los cuatro deben pasar antes de dar por cerrado cualquier avance de esta fase.
 
 ---
 
+## 10. Conflictos, cola automática y espejo SQLite
+
+### 10.1 Política de conflictos: last-write-wins con auditoría
+
+Cada formulario envía `clientUpdatedAt` con la versión que cargó. Si el
+servidor ya tiene una versión más reciente (`backend/utils/conflict.ts`), la
+escritura se rechaza con **HTTP 409** y un mensaje que pide recargar los datos.
+Así una sesión no sobrescribe silenciosamente los cambios de otra.
+
+- Lógica: `esEscrituraObsoleta()` en `backend/utils/conflict.ts`.
+- Aplicación: `updateVehicle()` en `backend/db/vehicles.ts`.
+- Envío: `frontend/src/views/VehicleFormView.tsx` (`clientUpdatedAt`).
+- Pruebas: `backend/__tests__/conflict.test.ts`.
+
+### 10.2 Escrituras encoladas automáticamente
+
+`WebRepository` (`frontend/src/repository/web.ts`) detecta fallos de red al
+crear o editar un vehículo, guarda la operación en el `outbox` (IndexedDB) y
+lanza `RepositoryError(OFFLINE)` con un mensaje claro. Al recuperar conexión,
+`frontend/src/main.tsx` vacía la cola automáticamente (`flushOutbox`).
+
+- Pruebas: `frontend/src/repository/web.test.ts` (corte, reconexión y error de
+  validación que **no** debe encolarse).
+
+### 10.3 Esquema SQLite espejo
+
+- Definición: `frontend/src/repository/offline/sqlite-schema.ts` (versión 1).
+- Apertura y migración: `frontend/src/repository/offline/sqlite.ts`.
+- Se activa solo dentro de Tauri; en el navegador devuelve `null`.
+
+Pasos para habilitarlo en escritorio:
+
+```bash
+npm install @tauri-apps/plugin-sql
+cargo add tauri-plugin-sql --features sqlite --manifest-path src-tauri/Cargo.toml
+```
+
+Y registrar el plugin en `src-tauri/src/lib.rs`:
+
+```rust
+tauri::Builder::default()
+  .plugin(tauri_plugin_sql::Builder::default().build())
+```
+
+El esquema se aplica al abrir la base (`applySqliteSchema`), con la versión
+guardada en `mirror_meta` para futuras migraciones.
+
+---
+
 [← Volver al índice de documentación](README.md) · [Roadmap](ROADMAP.md) · [Arquitectura](ARQUITECTURA_SISTEMA.md)

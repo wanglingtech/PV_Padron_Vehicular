@@ -5,6 +5,7 @@
 | Tipo de contenido | Ubicación |
 | :--- | :--- |
 | Presentación, stack, instalación rápida | `README.md` |
+| Contraseñas, claves y variables del `.env` | `docs/markdown/guias/` (una guía por tema) |
 | Instalación detallada y troubleshooting | `docs/markdown/INSTALACION.md` |
 | Stack y decisiones técnicas | `docs/markdown/STACK.md` |
 | Reglas de negocio y arquitectura | `docs/markdown/ARQUITECTURA_SISTEMA.md` |

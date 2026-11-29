@@ -79,6 +79,9 @@ export const VehicleInputSchema = z.object({
   requiresReview: z.boolean().default(false),
   reviewNotes: z.string().trim().optional().nullable(),
   status: z.enum(['ACTIVO', 'INACTIVO', 'RETIRADO']).default('ACTIVO'),
+  // Fecha de la versión que el cliente editó: sirve para resolver conflictos
+  // de escrituras offline con la política last-write-wins.
+  clientUpdatedAt: z.string().trim().optional().nullable(),
 
   owners: z.array(VehicleOwnerInputSchema).default([]),
   driver: z

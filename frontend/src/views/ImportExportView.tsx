@@ -449,7 +449,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
     showToast('Plantilla Descargada', 'Complete los datos respetando las columnas indicadas.', 'info');
   };
 
-  const handleExportFull = (format: 'xlsx' | 'csv') => {
+  const handleExportFull = (format: 'xlsx' | 'csv' | 'pdf') => {
     window.open(`/api/export?format=${format}`, '_blank');
     showToast('Exportación Iniciada', `Generando archivo oficial en formato ${format.toUpperCase()}...`, 'info');
   };
@@ -569,6 +569,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
           El archivo exportado contiene todas las secciones: datos del vehículo, propietarios principales y co-propietarios,
           datos del conductor, estado de AFOCAT/SOAT, revisiones técnicas CITV, cursos de educación vial y licencias B-II-C.
+          El PDF con formato interno se puede volver a importar para actualizar los registros existentes.
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -578,6 +579,14 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
           >
             <FileSpreadsheet size={16} />
             <span>Descargar Padrón en Excel (.xlsx)</span>
+          </button>
+
+          <button
+            onClick={() => handleExportFull('pdf')}
+            className="flex min-h-[42px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors shadow-xs"
+          >
+            <FileText size={16} />
+            <span>Descargar PDF reimportable</span>
           </button>
 
           <button

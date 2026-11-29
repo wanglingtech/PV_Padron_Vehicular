@@ -176,6 +176,62 @@ Si no solicitaste este cambio, ignora este mensaje.`;
   }
 }
 
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
+export interface GenericEmail {
+  to: string | string[];
+  subject: string;
+  text: string;
+  html?: string;
+  attachments?: EmailAttachment[];
+}
+
+/**
+ * Envía un correo genérico (resumen de vencimientos, reportes programados).
+ * Sin SMTP configurado entra en modo simulación y deja constancia en consola.
+ */
+export async function sendEmail(data: GenericEmail, config: SmtpConfig = getSmtpConfig()): Promise<EmailResult> {
+  const destinatarios = Array.isArray(data.to) ? data.to : [data.to];
+
+  if (!isSmtpConfigured(config)) {
+    console.log('\n' + '='.repeat(72));
+    console.log('[email] MODO SIMULACIÓN: no hay SMTP_HOST configurado.');
+    console.log(`[email] Para: ${destinatarios.join(', ')}`);
+    console.log(`[email] Asunto: ${data.subject}`);
+    console.log(`[email] Adjuntos: ${data.attachments?.map((a) => a.filename).join(', ') || 'ninguno'}`);
+    console.log('='.repeat(72) + '\n');
+    return { enviado: false, simulado: true };
+  }
+
+  try {
+    const info = await getTransporter(config).sendMail({
+      from: `"${config.fromName}" <${config.from}>`,
+      to: destinatarios,
+      subject: data.subject,
+      text: data.text,
+      html: data.html,
+      attachments: data.attachments?.map((adjunto) => ({
+        filename: adjunto.filename,
+        content: adjunto.content,
+        contentType: adjunto.contentType,
+      })),
+    });
+
+    return { enviado: true, simulado: false, messageId: info.messageId };
+  } catch (error: any) {
+    console.error('[email] Error al enviar el correo:', error?.message);
+    return {
+      enviado: false,
+      simulado: false,
+      error: error?.message || 'No se pudo enviar el correo.',
+    };
+  }
+}
+
 /** Escapa el texto para insertarlo en el HTML del correo. */
 function escapeHtml(text: string): string {
   return String(text)

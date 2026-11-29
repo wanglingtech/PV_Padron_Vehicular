@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Save,
@@ -95,6 +95,8 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
+  // Versión cargada: permite detectar si otra sesión modificó la unidad.
+  const loadedUpdatedAt = useRef<string | null>(null);
 
   // Errores de validación
   const [errors, setErrors] = useState<string[]>([]);
@@ -111,6 +113,7 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
           setEngineNumber(v.engineNumber || '');
           setRequiresReview(v.requiresReview);
           setReviewNotes(v.reviewNotes || '');
+          loadedUpdatedAt.current = v.updatedAt ?? null;
 
           if (v.owners && v.owners.length > 0) {
             setOwners(v.owners.map(o => ({
@@ -276,6 +279,7 @@ export const VehicleFormView: React.FC<VehicleFormViewProps> = ({
         brand: brand.trim(),
         modelYear,
         engineNumber: engineNumber.trim() || undefined,
+        clientUpdatedAt: loadedUpdatedAt.current || undefined,
         requiresReview,
         reviewNotes: reviewNotes.trim() || undefined,
         owners: owners.map(o => ({

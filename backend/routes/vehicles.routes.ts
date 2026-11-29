@@ -134,7 +134,7 @@ export function registerVehicleRoutes(app: Express): void {
       } catch (error: any) {
         console.error("Error in PUT /api/vehicles/:id:", error);
         res
-          .status(400)
+          .status(error?.status || 400)
           .json({ error: error.message || "Error al actualizar vehículo" });
       }
     },

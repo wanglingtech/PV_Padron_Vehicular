@@ -42,6 +42,7 @@ import { registerBackupRoutes } from './routes/backup.routes.ts';
 import { registerRoleRoutes } from './routes/roles.routes.ts';
 import { registerUserRoutes } from './routes/users.routes.ts';
 import { registerPortalRoutes } from './routes/portal.routes.ts';
+import { registerNotificationRoutes } from './routes/notifications.routes.ts';
 
 export async function createApp(): Promise<express.Express> {
   const app = express();
@@ -105,6 +106,7 @@ export async function createApp(): Promise<express.Express> {
   registerRoleRoutes(app);
   registerUserRoutes(app);
   registerPortalRoutes(app);
+  registerNotificationRoutes(app);
 
   // Seed inicial: los roles siempre; las cuentas y el contenido de ejemplo
   // solo en desarrollo (o con SEED_DEMO_DATA=true).

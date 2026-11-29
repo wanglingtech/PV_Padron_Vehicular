@@ -25,6 +25,8 @@ import type {
   VehicleRepository,
 } from './contracts.ts';
 import { RepositoryError, RepositoryErrorCode } from './types.ts';
+import { MutationOperation } from './types.ts';
+import { enqueueOperation } from './offline/outbox.ts';
 import type { SyncSummary } from './types.ts';
 
 const EMPTY_SUMMARY: SyncSummary = {
@@ -35,6 +37,35 @@ const EMPTY_SUMMARY: SyncSummary = {
   failed: 0,
   total: 0,
 };
+
+const esFalloDeRed = (error: any): boolean => {
+  const mensaje = String(error?.message || '');
+  return (
+    error?.name === 'TypeError' ||
+    /failed to fetch|networkerror|network error|load failed|fetch failed/i.test(mensaje)
+  );
+};
+
+/**
+ * Si la escritura falla por falta de red, la deja en la cola local en lugar de
+ * perderla: se reenviará al recuperar conexión (last-write-wins con auditoría).
+ */
+async function encolarSiEsRed(
+  entity: 'vehicles' | 'persons',
+  entityId: number | null,
+  operation: MutationOperation,
+  payload: Record<string, unknown>,
+  error: unknown
+): Promise<boolean> {
+  if (!esFalloDeRed(error)) return false;
+
+  try {
+    await enqueueOperation({ entity, entityId, operation, payload });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // ============================================
 // VEHÍCULOS
@@ -54,9 +85,33 @@ const vehicleRepository: VehicleRepository = {
 
   get: (id) => api.getVehicleById(id),
 
-  create: (input) => api.createVehicle(input),
+  create: async (input) => {
+    try {
+      return await api.createVehicle(input);
+    } catch (error) {
+      if (await encolarSiEsRed('vehicles', null, MutationOperation.CREATE, input as any, error)) {
+        throw new RepositoryError(
+          RepositoryErrorCode.OFFLINE,
+          'Sin conexión: la unidad quedó en cola y se enviará automáticamente al reconectar.'
+        );
+      }
+      throw error;
+    }
+  },
 
-  update: (id, input) => api.updateVehicle(id, input),
+  update: async (id, input) => {
+    try {
+      return await api.updateVehicle(id, input);
+    } catch (error) {
+      if (await encolarSiEsRed('vehicles', id, MutationOperation.UPDATE, input as any, error)) {
+        throw new RepositoryError(
+          RepositoryErrorCode.OFFLINE,
+          'Sin conexión: los cambios quedaron en cola y se enviarán automáticamente al reconectar.'
+        );
+      }
+      throw error;
+    }
+  },
 
   remove: (id, confirmed = false) => api.deleteVehicle(id, confirmed),
 

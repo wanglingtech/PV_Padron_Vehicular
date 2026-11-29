@@ -7,6 +7,7 @@
 
 import { GoogleGenAI } from '@google/genai';
 import { PDFParse } from 'pdf-parse';
+import { parsePadronPdfText } from '../utils/padron-pdf-format.ts';
 
 let geminiClient: GoogleGenAI | null = null;
 
@@ -59,7 +60,7 @@ export async function extractTextFromPdf(fileBase64: string): Promise<string> {
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 /**
- * Placa vehicular con guion (0676-1B, A5-9741, NI-34237). Se exige el guion y
+ * Placa vehicular con guion (ABC-123, A1B-234, XY-12345). Se exige el guion y
  * al menos una letra para no confundirla con fechas, DNI o números de póliza.
  */
 const PDF_PLATE_PATTERN =
@@ -106,7 +107,7 @@ function normalizarFechaPdf(dia: string, mes: string, anio: string): string | nu
 
 /**
  * Parte una línea visual que trae dos registros apilados (por ejemplo
- * "2 0676-1B ... 3 A5-9741 ...") en un texto por registro.
+ * "2 ABC-123 ... 3 DEF-456 ...") en un texto por registro.
  */
 function partirRegistrosApilados(linea: string): string[] {
   const tokens = linea.split(' ');
@@ -202,7 +203,7 @@ function extraerCamposDeRegistro(registro: string, categoriaDocumento: string): 
   // A partir de la póliza vienen propietario, DNI, licencia y procedencia.
   const desdePoliza = posPoliza > 0 ? upper.slice(posPoliza + poliza.length) : upper.slice(posPlaca);
 
-  // La licencia es alfanumérica (VM48213800, G0110293174, MPP-44929293, CF-115847).
+  // La licencia es alfanumérica (VM12345678, G0110293174, MPP-12345678, CF-123456).
   const licencia = desdePoliza.match(/\b[A-Z]{1,3}-?\d{5,11}\b/)?.[0] ?? '';
   const posLicencia = licencia ? desdePoliza.indexOf(licencia) : -1;
   const tramoPropietario = posLicencia >= 0 ? desdePoliza.slice(0, posLicencia) : desdePoliza;
@@ -303,7 +304,8 @@ export async function extractVehiclesFromPdf(fileBase64: string): Promise<any[]>
   }
 
   if (textoPdf) {
-    const vehicles = parsePdfTextToVehicles(textoPdf);
+    // Si el PDF lo generó la propia aplicación, se lee con su formato interno.
+    const vehicles = parsePadronPdfText(textoPdf) ?? parsePdfTextToVehicles(textoPdf);
     if (vehicles.length > 0) {
       console.log(`PDF extraído localmente: ${vehicles.length} vehículos detectados.`);
       return vehicles;

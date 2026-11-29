@@ -4,6 +4,7 @@ import http from 'http';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './backend/app.ts';
+import { startScheduler } from './backend/services/scheduler.service.ts';
 
 async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
@@ -30,6 +31,7 @@ async function startServer() {
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Sistema de Padrón Vehicular ejecutándose en http://0.0.0.0:${PORT}`);
+    startScheduler();
   });
 }
 

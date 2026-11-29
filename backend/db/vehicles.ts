@@ -1,5 +1,6 @@
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from './index.ts';
+import { esEscrituraObsoleta } from '../utils/conflict.ts';
 import {
   auditLogs,
   driverLicenses,
@@ -30,6 +31,7 @@ export interface VehicleFullInput {
   brand: string;
   modelYear: number;
   engineNumber?: string;
+  clientUpdatedAt?: string | null;
   status?: 'ACTIVO' | 'INACTIVO' | 'RETIRADO';
   requiresReview?: boolean;
   reviewNotes?: string;
@@ -656,6 +658,18 @@ export async function updateVehicle(
     const current = await getVehicleById(id);
     if (!current) {
       throw new Error(`El vehículo #${id} no existe.`);
+    }
+
+    // Last-write-wins: si el servidor cambió después de que el cliente abrió el
+    // formulario, se rechaza la escritura en lugar de sobrescribir sin aviso.
+    if (esEscrituraObsoleta(data.clientUpdatedAt, current.updatedAt)) {
+      const conflicto: any = new Error(
+        `Conflicto de versión: otra sesión modificó esta unidad el ${new Date(
+          current.updatedAt
+        ).toLocaleString('es-PE')}. Recarga los datos antes de guardar.`
+      );
+      conflicto.status = 409;
+      throw conflicto;
     }
 
     const padron = (data.padronNumber || '').trim().toUpperCase();

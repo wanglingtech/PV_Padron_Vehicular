@@ -10,6 +10,7 @@ import {
   parseAndPreviewExcel,
 } from '../utils/excel-handler.ts';
 import { diagnoseAndStageExtractedRows } from '../utils/pdf-import-handler.ts';
+import { generarPadronPdfImportable } from '../utils/padron-pdf-format.ts';
 import { requireAuth, requireModule, type AuthRequest } from '../middleware/auth.ts';
 import { uploadLimiter } from '../middleware/rate-limit.ts';
 import { validateBody } from '../middleware/validate.ts';
@@ -117,11 +118,24 @@ export function registerImportExportRoutes(app: Express): void {
     requireModule('importar-exportar', 'read'),
     async (req: AuthRequest, res) => {
       try {
-        const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
+        const formato = String(req.query.format ?? 'xlsx');
+        const format = formato === 'csv' ? 'csv' : formato === 'pdf' ? 'pdf' : 'xlsx';
         const search = req.query.search as string;
         const status = req.query.status as string;
 
         const data = await getVehicles({ search, status, limit: 5000 });
+
+        if (format === 'pdf') {
+          const pdfBuffer = generarPadronPdfImportable(data.vehicles);
+          res.setHeader(
+            'Content-Disposition',
+            `attachment; filename="padron_vehicular_${new Date().toISOString().slice(0, 10)}.pdf"`
+          );
+          res.setHeader('Content-Type', 'application/pdf');
+          res.send(pdfBuffer);
+          return;
+        }
+
         const excelBuffer = await generateExcelExport(data.vehicles);
 
         res.setHeader(

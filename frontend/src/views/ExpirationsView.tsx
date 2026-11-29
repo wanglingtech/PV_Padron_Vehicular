@@ -13,6 +13,7 @@ import {
   RefreshCw,
   AlertCircle,
   Download,
+  Mail,
 } from 'lucide-react';
 import { ExpirationItem } from '../types/index.ts';
 import { getRepository } from '../repository/index.ts';
@@ -20,6 +21,7 @@ import { StatusBadge } from '../components/common/StatusBadge.tsx';
 import { useDebounce } from '../hooks/useDebounce.ts';
 import { Pagination } from '../components/common/Pagination.tsx';
 import { exportExpirationsReportPDF } from '../utils/pdf-export.ts';
+import { api } from '../api/client.ts';
 import { Alert } from '../utils/sweetalert.ts';
 
 interface ExpirationsViewProps {
@@ -32,6 +34,7 @@ export const ExpirationsView: React.FC<ExpirationsViewProps> = ({ onViewVehicle 
   const [timeframe, setTimeframe] = useState<string>('30');
   const [docType, setDocType] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
+  const [enviando, setEnviando] = useState(false);
   const debouncedSearch = useDebounce(search, 350);
 
   // Paginación
@@ -73,6 +76,28 @@ export const ExpirationsView: React.FC<ExpirationsViewProps> = ({ onViewVehicle 
     const label = `Ventana: ${timeframe} días | Tipo: ${docType} (${expirations.length} alertas)`;
     exportExpirationsReportPDF(expirations, label);
     Alert.toast('Reporte de Vencimientos descargado en PDF', 'success');
+  };
+
+  const handleSendDigest = async () => {
+    const dias = timeframe === '7' || timeframe === '15' || timeframe === '30' ? Number(timeframe) : 60;
+    try {
+      setEnviando(true);
+      const resultado = await api.sendExpirationsDigest(dias);
+      if (resultado.simulado) {
+        Alert.toast('Modo simulación: configure SMTP para enviar el correo de verdad.', 'warning');
+      } else if (resultado.enviado) {
+        Alert.toast(
+          `Resumen enviado a ${resultado.destinatarios.length} destinatario(s) · ${resultado.vencimientos} vencimientos`,
+          'success'
+        );
+      } else {
+        Alert.error('No se pudo enviar', resultado.error || 'Revise la configuración de correo.');
+      }
+    } catch (error: any) {
+      Alert.error('No se pudo enviar', error?.message || 'Error inesperado al enviar el correo.');
+    } finally {
+      setEnviando(false);
+    }
   };
 
   const timeframeOptions = [
@@ -121,6 +146,15 @@ export const ExpirationsView: React.FC<ExpirationsViewProps> = ({ onViewVehicle 
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleSendDigest}
+            disabled={enviando}
+            className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 shadow-2xs transition-colors disabled:opacity-60"
+          >
+            <Mail size={14} className="text-emerald-600" />
+            <span>{enviando ? 'Enviando...' : 'Enviar por correo'}</span>
+          </button>
+
           <button
             onClick={handleDownloadPDF}
             className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"

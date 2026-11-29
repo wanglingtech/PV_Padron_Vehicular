@@ -429,6 +429,39 @@ class ApiService {
     return res.json();
   }
 
+  // Notificaciones de vencimiento por correo
+  async sendExpirationsDigest(days = 30): Promise<{
+    enviado: boolean;
+    simulado: boolean;
+    destinatarios: string[];
+    vencimientos: number;
+    error?: string;
+  }> {
+    const res = await apiFetch('/api/notifications/digest', {
+      method: 'POST',
+      headers: { ...this.getHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days }),
+    });
+    const data = await res.json().catch(() => ({ error: 'Error al enviar el resumen de vencimientos' }));
+    if (!res.ok) throw new Error(data.error || 'No se pudo enviar el resumen de vencimientos');
+    return data;
+  }
+
+  async sendScheduledReport(): Promise<{
+    enviado: boolean;
+    simulado: boolean;
+    destinatarios: string[];
+    error?: string;
+  }> {
+    const res = await apiFetch('/api/notifications/report', {
+      method: 'POST',
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({ error: 'Error al enviar el reporte programado' }));
+    if (!res.ok) throw new Error(data.error || 'No se pudo enviar el reporte programado');
+    return data;
+  }
+
   // Auditoría
   async getAuditLogs(params?: {
     padron?: string;

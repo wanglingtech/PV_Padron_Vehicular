@@ -329,7 +329,7 @@ npm run dev
 
 Abre **http://localhost:3000**.
 
-> Credenciales demo (solo entorno local): `admin@transporte.pe` / `admin123` y `operador@transporte.pe` / `operador123`. El login valida contra PostgreSQL con **argon2id**; ver [Autenticación](docs/markdown/AUTENTICACION.md) y [Seguridad](#-seguridad).
+> Credenciales demo (solo si `SEED_DEMO_DATA=true`): `admin@transporte.pe` / `admin123` y `operador@transporte.pe` / `operador123`. El login valida contra PostgreSQL con **argon2id**; ver [Autenticación](docs/markdown/AUTENTICACION.md) y [Seguridad](#-seguridad).
 
 > ⚠️ **Antes de publicar en producción** las cuentas demo deben desaparecer (sus contraseñas son públicas). El backend se encarga: con `NODE_ENV=production` no las crea y **se niega a arrancar** si las detecta. Para una instalación real:
 > ```bash
@@ -436,7 +436,7 @@ La arquitectura actual es un **monolito Express** que sirve la SPA. Hay dos cami
 ### Opción C — Vercel serverless
 - Requiere adaptar `backend/app.ts` a un handler serverless y separar el frontend. Está previsto en el roadmap.
 
-> **Nota:** hoy el frontend llama a `/api/*` en el mismo origen. Para separar frontend y API hay que introducir `VITE_API_URL` y configurar CORS. Está documentado en [`docs/markdown/DESPLIEGUE.md`](docs/markdown/DESPLIEGUE.md).
+> **Nota:** la web usa `/api/*` en el mismo origen. Para escritorio/móvil (o frontend y API separados) existe `VITE_API_BASE_URL` y CORS; el detalle está en [`docs/markdown/guias/06-escritorio-y-movil.md`](docs/markdown/guias/06-escritorio-y-movil.md) y [`docs/markdown/DESPLIEGUE.md`](docs/markdown/DESPLIEGUE.md).
 
 ---
 
@@ -477,6 +477,7 @@ La documentación vive en `docs/`, organizada en tres carpetas:
 | Carpeta | Contenido |
 | :--- | :--- |
 | [`docs/markdown/`](docs/markdown/) | Documentación técnica en Markdown. |
+| [`docs/markdown/guias/`](docs/markdown/guias/README.md) | Guías paso a paso del `.env`: PostgreSQL, JWT, SMTP, Gemini, notificaciones, escritorio y despliegue gratuito con demo separado. |
 | [`docs/prototipos/`](docs/prototipos/) | Prototipos de UI de los 16 módulos (HTML autónomo, vector SVG e interactivo). |
 | [`docs/screenshots/`](docs/screenshots/) | Capturas de pantalla de cada módulo, en formato WebP. |
 
@@ -499,6 +500,7 @@ La documentación vive en `docs/`, organizada en tres carpetas:
 | [`docs/markdown/TESTING.md`](docs/markdown/TESTING.md) | Estrategia de pruebas. |
 | [`docs/markdown/CONTRIBUCION.md`](docs/markdown/CONTRIBUCION.md) | Flujo de trabajo y convenciones. |
 | [`docs/markdown/MANUAL_USUARIO.md`](docs/markdown/MANUAL_USUARIO.md) | Manual de uso de la interfaz. |
+| [`docs/markdown/guias/README.md`](docs/markdown/guias/README.md) | Guías para obtener y configurar cada clave del `.env` paso a paso. |
 | [`docs/prototipos/README.md`](docs/prototipos/README.md) | Prototipos de UI: cómo verlos y regenerarlos. |
 | [`AGENTS.md`](AGENTS.md) | Guía para agentes de IA que trabajen en el repo. |
 

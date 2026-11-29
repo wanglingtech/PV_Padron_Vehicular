@@ -1,0 +1,67 @@
+# Blueprint de Render para el demo público (plan gratuito).
+#
+# Uso: Render → New → Blueprint → seleccionar el repositorio. Render crea el
+# servicio y pide las variables marcadas con `sync: false` en el panel.
+#
+# Notas:
+# - El plan gratuito duerme el servicio tras unos minutos de inactividad: el
+#   primer acceso tarda en despertar y el programador de notificaciones solo
+#   corre mientras el servicio está activo.
+# - La base de datos NO se crea aquí: usar Neon o Supabase (PostgreSQL) y
+#   copiar sus datos en las variables SQL_*.
+# - Para un entorno REAL: SEED_DEMO_DATA=false, ALLOW_DEMO_ACCOUNTS=false.
+
+services:
+  - type: web
+    name: padron-vehicular
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SQL_SSL
+        value: "true"
+      - key: AUTH_DEV_MODE
+        value: "false"
+      # Demo público: mantener las cuentas de ejemplo. En un entorno real,
+      # cambiar ambos a "false" y eliminar las cuentas demo.
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: ALLOW_DEMO_ACCOUNTS
+        value: "true"
+      - key: SQL_HOST
+        sync: false
+      - key: SQL_PORT
+        sync: false
+      - key: SQL_USER
+        sync: false
+      - key: SQL_PASSWORD
+        sync: false
+      - key: SQL_DB_NAME
+        sync: false
+      - key: SQL_ADMIN_USER
+        sync: false
+      - key: SQL_ADMIN_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: APP_PUBLIC_URL
+        sync: false
+      # Opcionales
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: NOTIFICATION_RECIPIENTS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
