@@ -314,6 +314,17 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
       ownerDni,
       ownerPhone,
       ownerAddress,
+      // Si el usuario completó (o borró) datos del propietario, se recalcula:
+      // una constatación sin propietario nunca debe inventar una persona.
+      hasOwnerData: Boolean(
+        ownerFullName ||
+          ownerDni ||
+          ownerPhone ||
+          ownerAddress ||
+          selectedRowForEdit.owner2FullName ||
+          selectedRowForEdit.owner2Dni ||
+          selectedRowForEdit.owner2Phone
+      ),
       driverFullName,
       driverDni,
       driverPhone,
@@ -417,6 +428,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
         'Emisión Curso': '2024-03-01',
         'Vencimiento Curso': '2025-03-01',
         'N° Licencia': 'Q-45678912',
+        'Categoría Licencia': 'B II C',
         'Procedencia Licencia': 'Muni. Provincial de Huamanga',
         'Emisión Licencia': '2020-05-15',
         'Vencimiento Licencia': '2025-05-15',

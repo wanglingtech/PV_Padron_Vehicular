@@ -15,3 +15,12 @@ process.env.AUTH_COOKIE_NAME = 'padron_session';
 process.env.AUTH_COOKIE_SECURE = 'false';
 process.env.AUTH_COOKIE_SAME_SITE = 'lax';
 process.env.CORS_ORIGIN = '';
+
+// Los tests de correo asumen el modo simulación: nunca deben enviar correos
+// reales ni depender de la configuración SMTP del archivo .env local.
+process.env.SMTP_HOST = '';
+process.env.SMTP_PORT = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASSWORD = '';
+process.env.SMTP_FROM = '';
+process.env.NOTIFICATION_RECIPIENTS = '';

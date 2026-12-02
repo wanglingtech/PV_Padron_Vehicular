@@ -62,24 +62,20 @@ npm run desktop:android  # .apk (requiere Android Studio)
 Para el escritorio, el `.env` del servidor no se empaqueta: la app se conecta a
 la API mediante `VITE_API_BASE_URL`.
 
-### 3.1 Espejo SQLite (opcional)
+### 3.1 Espejo SQLite (ya integrado)
 
-El esquema local ya está definido en el código
-(`frontend/src/repository/offline/sqlite-schema.ts`). Para activarlo:
+El espejo local ya está instalado y registrado:
 
-```powershell
-npm install @tauri-apps/plugin-sql
-cargo add tauri-plugin-sql --features sqlite --manifest-path src-tauri/Cargo.toml
-```
+- Dependencias: `@tauri-apps/plugin-sql` (npm) y `tauri-plugin-sql` (crate, con
+  `features = ["sqlite"]`).
+- Registro: `src-tauri/src/lib.rs` y permiso `sql:default` en
+  `src-tauri/capabilities/default.json`.
+- Esquema: `frontend/src/repository/offline/sqlite-schema.ts`.
+- Apertura: `frontend/src/repository/offline/sqlite.ts`, invocado desde
+  `frontend/src/main.tsx` solo dentro de Tauri.
 
-Y registrar el plugin en `src-tauri/src/lib.rs`:
-
-```rust
-tauri::Builder::default()
-  .plugin(tauri_plugin_sql::Builder::default().build())
-```
-
-El detalle técnico está en
+En la web el módulo no se descarga. El detalle técnico está en
+[`../FASE-3-ESCRITORIO.md`](../FASE-3-ESCRITORIO.md) y en
 [`../FASE-2-OFFLINE.md`](../FASE-2-OFFLINE.md), sección 10.
 
 ## 4. Resumen de variables opcionales

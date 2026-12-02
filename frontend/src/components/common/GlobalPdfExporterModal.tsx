@@ -10,6 +10,7 @@ import {
   History,
   CheckCircle2,
   UserCheck,
+  Printer,
 } from 'lucide-react';
 import { api } from '../../api/client.ts';
 import {
@@ -106,7 +107,7 @@ export const GlobalPdfExporterModal: React.FC<GlobalPdfExporterModalProps> = ({
     },
   ];
 
-  const handleGeneratePDF = async () => {
+  const handleGeneratePDF = async (print = false) => {
     setIsGenerating(true);
     try {
       if (selectedModule === 'padron') {
@@ -119,7 +120,8 @@ export const GlobalPdfExporterModal: React.FC<GlobalPdfExporterModalProps> = ({
         }
         exportPadronVehicularPDF(
           list,
-          customTitle || `Reporte Oficial emitido por ${company.name} (${list.length} unidades)`
+          customTitle || `Reporte Oficial emitido por ${company.name} (${list.length} unidades)`,
+          { print }
         );
       } else if (selectedModule === 'conductores') {
         // Obtener todos los conductores de la flota y directorio unificado
@@ -198,13 +200,15 @@ export const GlobalPdfExporterModal: React.FC<GlobalPdfExporterModalProps> = ({
                 : filterScope === 'urgent_only'
                 ? 'Solo Inactivos'
                 : 'Activos e Inactivos'
-            })`
+            })`,
+          { print }
         );
       } else if (selectedModule === 'personas') {
         const list = await api.getPersons({});
         exportPersonsDirectoryPDF(
           list,
-          customTitle || `Directorio emitido para ${company.name} (${list.length} personas)`
+          customTitle || `Directorio emitido para ${company.name} (${list.length} personas)`,
+          { print }
         );
       } else if (selectedModule === 'vencimientos') {
         const list = await api.getExpirations({
@@ -212,20 +216,27 @@ export const GlobalPdfExporterModal: React.FC<GlobalPdfExporterModalProps> = ({
         });
         exportExpirationsReportPDF(
           list,
-          customTitle || `Alertas Documentarias - ${company.name} (${list.length} documentos)`
+          customTitle || `Alertas Documentarias - ${company.name} (${list.length} documentos)`,
+          { print }
         );
       } else if (selectedModule === 'curso-vial') {
         const list = await api.getDriversWithCourses({});
         exportRoadSafetyCourseReportPDF(
           list,
-          customTitle || `Curso de Educación Vial Anual (${list.length} conductores evaluados)`
+          customTitle || `Curso de Educación Vial Anual (${list.length} conductores evaluados)`,
+          { print }
         );
       } else if (selectedModule === 'historial') {
         const list = await api.getAuditLogs({ limit: 200 });
-        exportPadronHistoryPDF(list);
+        exportPadronHistoryPDF(list, { print });
       }
 
-      Alert.success('Reporte PDF Generado', 'El documento se descargó correctamente con membrete oficial.');
+      Alert.success(
+        print ? 'Reporte Enviado a Impresión' : 'Reporte PDF Generado',
+        print
+          ? 'Se abrió el diálogo de impresión del sistema.'
+          : 'El documento se descargó correctamente con membrete oficial.'
+      );
       onClose();
     } catch (err: any) {
       Alert.error('Error al generar PDF', err.message);
@@ -371,7 +382,16 @@ export const GlobalPdfExporterModal: React.FC<GlobalPdfExporterModalProps> = ({
           <button
             type="button"
             disabled={isGenerating}
-            onClick={handleGeneratePDF}
+            onClick={() => handleGeneratePDF(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+          >
+            <Printer size={14} />
+            <span>Imprimir</span>
+          </button>
+          <button
+            type="button"
+            disabled={isGenerating}
+            onClick={() => handleGeneratePDF(false)}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50 transition-colors"
           >
             <Download size={14} />

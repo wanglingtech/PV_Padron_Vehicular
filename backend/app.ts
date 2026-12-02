@@ -43,6 +43,7 @@ import { registerRoleRoutes } from './routes/roles.routes.ts';
 import { registerUserRoutes } from './routes/users.routes.ts';
 import { registerPortalRoutes } from './routes/portal.routes.ts';
 import { registerNotificationRoutes } from './routes/notifications.routes.ts';
+import { registerRouteRoutes } from './routes/routes.routes.ts';
 
 export async function createApp(): Promise<express.Express> {
   const app = express();
@@ -107,6 +108,16 @@ export async function createApp(): Promise<express.Express> {
   registerUserRoutes(app);
   registerPortalRoutes(app);
   registerNotificationRoutes(app);
+  registerRouteRoutes(app);
+
+  // Cualquier ruta /api desconocida responde JSON (nunca el index.html de Vite).
+  // Sin esto, el frontend recibía HTML y fallaba con «Unexpected token '<'».
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: `El recurso "${req.method} ${req.originalUrl}" no existe en esta versión de la API.`,
+      hint: 'Reinicia el servidor (npm run dev) si acabas de actualizar el sistema.',
+    });
+  });
 
   // Seed inicial: los roles siempre; las cuentas y el contenido de ejemplo
   // solo en desarrollo (o con SEED_DEMO_DATA=true).

@@ -28,6 +28,61 @@ export interface AssignedRoute {
   stops: RouteStop[];
 }
 
+/** Grupo que cubre una ruta en la semana consultada. */
+export interface RouteCurrentGroup {
+  routeId: number;
+  groupId: number;
+  groupName: string;
+  color: string;
+  startTime: string;
+  endTime: string;
+  weekdays: number[];
+  requiredConductors: number;
+}
+
+/** Ruta administrable: datos del mapa + estado y asignaciones vigentes. */
+export interface ManagedRoute extends AssignedRoute {
+  isActive: boolean;
+  assignedVehicles: number;
+  currentGroups: RouteCurrentGroup[];
+}
+
+export interface RouteGroupMember {
+  personId: number;
+  isLeader: boolean;
+  fullName: string;
+  dni: string;
+  phone: string | null;
+}
+
+/** Grupo de conductores que rota entre rutas. */
+export interface RouteGroup {
+  id: number;
+  name: string;
+  color: string;
+  notes: string | null;
+  isActive: boolean;
+  members: RouteGroupMember[];
+}
+
+/** Asignación semanal de un grupo a una ruta. */
+export interface RouteRotation {
+  id: number;
+  routeId: number;
+  groupId: number;
+  weekStart: string;
+  weekdays: number[];
+  startTime: string;
+  endTime: string;
+  requiredConductors: number;
+  notes: string | null;
+  routeCode: string;
+  routeName: string;
+  groupName: string;
+  groupColor: string;
+  memberCount: number;
+}
+
 export const OFFICIAL_ROUTES: AssignedRoute[] = [
   {
     id: 'R-01',

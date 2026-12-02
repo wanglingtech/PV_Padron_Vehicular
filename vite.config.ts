@@ -39,5 +39,22 @@ export default defineConfig(() => {
               ],
             },
     },
+    build: {
+      // ExcelJS (≈940 kB) solo se descarga al abrir Importar/Exportar y viaja en
+      // su propio chunk; el aviso de tamaño por defecto (500 kB) daría un falso
+      // positivo sobre código que no forma parte de la carga inicial.
+      chunkSizeWarningLimit: 1000,
+      rollupOptions: {
+        output: {
+          // Librerías pesadas en chunks propios: mejor caché entre despliegues
+          // y menos peso en la carga inicial.
+          manualChunks: {
+            react: ['react', 'react-dom'],
+            pdf: ['jspdf', 'jspdf-autotable'],
+            excel: ['exceljs'],
+          },
+        },
+      },
+    },
   };
 });

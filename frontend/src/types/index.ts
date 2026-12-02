@@ -135,6 +135,7 @@ export interface Vehicle {
   brand: string;
   modelYear: number;
   engineNumber?: string | null;
+  routeId?: number | null;
   status: VehicleLifeStatus;
   withdrawalDate?: string | null;
   withdrawalReason?: string | null;
@@ -254,6 +255,7 @@ export type SystemModuleId =
   | 'portal-inicio'
   | 'dashboard'
   | 'padron'
+  | 'rutas'
   | 'nuevo'
   | 'personas'
   | 'curso-vial'
@@ -410,6 +412,8 @@ export interface ExcelImportRow {
   // Propietarios
   ownerFullName: string;
   ownerDni: string;
+  /** `false` cuando la planilla sólo consigna al conductor (constataciones). */
+  hasOwnerData?: boolean;
   ownerPhone?: string;
   ownerAddress?: string;
 
@@ -475,6 +479,7 @@ export interface ContactItem {
   sourceId: number;
   fullName: string;
   phone: string;
+  hasPhone: boolean;
   role: string;
   roleLabel: string;
   badgeColor?: string;

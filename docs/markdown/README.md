@@ -15,6 +15,9 @@ Toda la documentación del Sistema de Padrón Vehicular en Markdown.
 | [VERIFICACION.md](VERIFICACION.md) | Checklist de verificación y smoke test. |
 | [ROADMAP.md](ROADMAP.md) | Fases y pendientes. |
 | [FASE-2-OFFLINE.md](FASE-2-OFFLINE.md) | Arquitectura offline: caché, cola de sincronización y empaquetado Tauri. |
+| [FASE-3-ESCRITORIO.md](FASE-3-ESCRITORIO.md) | App de escritorio: build, impresión, actualizaciones y empaquetado en CI. |
+| [IMPORTACION-EXPORTACION.md](IMPORTACION-EXPORTACION.md) | Formatos Excel aceptados, mapeo de columnas y reglas de actualización. |
+| [RUTAS-Y-ROTACION.md](RUTAS-Y-ROTACION.md) | Rutas configurables, grupos de conductores y rotación semanal. |
 | [DESPLIEGUE.md](DESPLIEGUE.md) | Vercel, Railway, Supabase/Neon. |
 | [CALIDAD.md](CALIDAD.md) | Indicadores de calidad y cómo medirlos. |
 | [SEGURIDAD.md](SEGURIDAD.md) | Modelo de amenazas y deuda técnica. |

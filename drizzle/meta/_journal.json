@@ -22,6 +22,13 @@
       "when": 1795033659897,
       "tag": "0002_bitter_harrier",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796194825220,
+      "tag": "0003_empty_yellowjacket",
+      "breakpoints": true
     }
   ]
 }

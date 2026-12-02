@@ -45,7 +45,7 @@
       })();
     </script>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2563eb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Padrón Vehicular</title>
@@ -54,9 +54,100 @@
     <meta property="og:description" content="Sistema web para la gestión integral y control documental del padrón vehicular de la asociación de transporte." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* Pantalla de carga: se dibuja antes de que cargue el JavaScript. */
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(circle at 25% 15%, #1e3a8a 0%, #0f172a 55%, #020617 100%);
+        color: #e2e8f0;
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        transition: opacity 0.35s ease;
+      }
+      #boot-splash.boot-splash--oculto {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-splash__content {
+        width: 100%;
+        max-width: 460px;
+        padding: 0 24px;
+        text-align: center;
+      }
+      .boot-splash__logo {
+        display: block;
+        width: 84px;
+        height: 84px;
+        margin: 0 auto 18px;
+        filter: drop-shadow(0 12px 30px rgba(37, 99, 235, 0.45));
+      }
+      .boot-splash__title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+      }
+      .boot-splash__phrase {
+        margin: 8px 0 26px;
+        font-size: 13px;
+        color: #94a3b8;
+      }
+      .boot-splash__bar {
+        height: 6px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.18);
+      }
+      .boot-splash__bar span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa, #93c5fd);
+        animation: boot-slide 1.2s ease-in-out infinite;
+      }
+      @keyframes boot-slide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(280%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-splash__bar span {
+          width: 100%;
+          animation: none;
+          opacity: 0.7;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-splash" role="status" aria-live="polite">
+      <div class="boot-splash__content">
+        <img class="boot-splash__logo" src="/favicon.svg" alt="" />
+        <h1 class="boot-splash__title">Sistema de Padrón Vehicular</h1>
+        <p class="boot-splash__phrase">
+          Cargando padrón, documentos y alertas de vencimiento…
+        </p>
+        <div class="boot-splash__bar" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
     <div id="root"></div>
+    <script>
+      // Si el JavaScript tarda demasiado o falla al cargar, la pantalla de
+      // carga no debe quedarse para siempre: se avisa y se ofrece recargar.
+      window.setTimeout(function () {
+        var splash = document.getElementById('boot-splash');
+        if (!splash || splash.classList.contains('boot-splash--oculto')) return;
+        var frase = splash.querySelector('.boot-splash__phrase');
+        if (frase) {
+          frase.textContent =
+            'La carga está tardando más de lo normal. Revisa tu conexión y recarga la página.';
+        }
+      }, 15000);
+    </script>
     <script type="module" src="/frontend/src/main.tsx"></script>
   </body>
 </html>

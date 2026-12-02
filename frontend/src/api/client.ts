@@ -15,6 +15,12 @@ import {
   ContactItem,
   ContactsResponse,
 } from '../types/index.ts';
+import type {
+  AssignedRoute,
+  ManagedRoute,
+  RouteGroup,
+  RouteRotation,
+} from '../utils/vehicle-routes.ts';
 
 class ApiService {
   /**
@@ -33,6 +39,22 @@ class ApiService {
       headers.Authorization = `Bearer ${this.authToken}`;
     }
     return headers;
+  }
+
+  /**
+   * Lee la respuesta como JSON y falla con un mensaje entendible si el
+   * servidor devolvió HTML (por ejemplo, un servidor de desarrollo antiguo
+   * que todavía no conoce los endpoints nuevos).
+   */
+  private async parseJson<T>(res: Response): Promise<T> {
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        'El servidor no reconoce esta solicitud (devolvió una página HTML). ' +
+          'Detén y vuelve a iniciar la aplicación para cargar la API actualizada.'
+      );
+    }
+    return (await res.json()) as T;
   }
 
   // Autenticación real
@@ -979,7 +1001,207 @@ class ApiService {
       const err = await res.json().catch(() => ({ error: 'Error al obtener contactos' }));
       throw new Error(err.error);
     }
-    return res.json();
+    return this.parseJson<ContactsResponse>(res);
+  }
+
+  // Agregar, corregir o limpiar el número de WhatsApp de un contacto
+  async updateContactPhone(
+    sourceType: 'user' | 'person',
+    sourceId: number,
+    phone: string
+  ): Promise<{ phone: string; hasPhone: boolean }> {
+    const res = await apiFetch(`/api/contacts/${sourceType}/${sourceId}/phone`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ phone }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al guardar el teléfono' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ phone: string; hasPhone: boolean }>(res);
+  }
+
+  /* ---------------------- Rutas y rotación de conductores ------------------ */
+
+  async getRoutes(): Promise<ManagedRoute[]> {
+    const res = await apiFetch('/api/routes', { headers: this.getHeaders() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al obtener rutas' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<ManagedRoute[]>(res);
+  }
+
+  async createRoute(data: Partial<AssignedRoute>): Promise<AssignedRoute> {
+    const res = await apiFetch('/api/routes', {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al crear la ruta' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<AssignedRoute>(res);
+  }
+
+  async updateRoute(id: string, data: Partial<AssignedRoute>): Promise<AssignedRoute> {
+    const res = await apiFetch(`/api/routes/${id}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al actualizar la ruta' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<AssignedRoute>(res);
+  }
+
+  async deleteRoute(id: string): Promise<{ ok: boolean }> {
+    const res = await apiFetch(`/api/routes/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al eliminar la ruta' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ ok: boolean }>(res);
+  }
+
+  async setVehicleRoute(vehicleId: number, routeId: number | null): Promise<{ vehicleId: number; routeId: number | null }> {
+    const res = await apiFetch(`/api/vehicles/${vehicleId}/route`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ routeId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al asignar la ruta' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ vehicleId: number; routeId: number | null }>(res);
+  }
+
+  async getRouteGroups(): Promise<RouteGroup[]> {
+    const res = await apiFetch('/api/route-groups', { headers: this.getHeaders() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al obtener grupos' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<RouteGroup[]>(res);
+  }
+
+  async createRouteGroup(data: { name: string; color?: string; notes?: string | null; isActive?: boolean }): Promise<RouteGroup> {
+    const res = await apiFetch('/api/route-groups', {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al crear el grupo' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<RouteGroup>(res);
+  }
+
+  async updateRouteGroup(id: number, data: { name: string; color?: string; notes?: string | null; isActive?: boolean }): Promise<RouteGroup> {
+    const res = await apiFetch(`/api/route-groups/${id}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al actualizar el grupo' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<RouteGroup>(res);
+  }
+
+  async deleteRouteGroup(id: number): Promise<{ ok: boolean }> {
+    const res = await apiFetch(`/api/route-groups/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al eliminar el grupo' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ ok: boolean }>(res);
+  }
+
+  async setRouteGroupMembers(
+    id: number,
+    members: Array<{ personId: number; isLeader?: boolean }>
+  ): Promise<{ groupId: number; members: number }> {
+    const res = await apiFetch(`/api/route-groups/${id}/members`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ members }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al guardar los integrantes' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ groupId: number; members: number }>(res);
+  }
+
+  async getRouteRotations(weekStart?: string): Promise<RouteRotation[]> {
+    const query = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
+    const res = await apiFetch(`/api/route-rotations${query}`, { headers: this.getHeaders() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al obtener la rotación' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<RouteRotation[]>(res);
+  }
+
+  async saveRouteRotation(data: {
+    routeId: number;
+    groupId: number;
+    weekStart: string;
+    weekdays?: number[];
+    startTime?: string;
+    endTime?: string;
+    requiredConductors?: number;
+    notes?: string | null;
+  }): Promise<RouteRotation> {
+    const res = await apiFetch('/api/route-rotations', {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al guardar la rotación' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<RouteRotation>(res);
+  }
+
+  async deleteRouteRotation(id: number): Promise<{ ok: boolean }> {
+    const res = await apiFetch(`/api/route-rotations/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al eliminar la rotación' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ ok: boolean }>(res);
+  }
+
+  async rotateNextWeek(weekStart?: string): Promise<{ weekStart: string; created: number }> {
+    const res = await apiFetch('/api/route-rotations/rotate', {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ weekStart }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Error al rotar la semana' }));
+      throw new Error(err.error);
+    }
+    return this.parseJson<{ weekStart: string; created: number }>(res);
   }
 }
 

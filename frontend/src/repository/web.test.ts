@@ -7,8 +7,10 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { updateVehicleApi, enqueue } = vi.hoisted(() => ({
+const { updateVehicleApi, updatePersonApi, updateCourseApi, enqueue } = vi.hoisted(() => ({
   updateVehicleApi: vi.fn(),
+  updatePersonApi: vi.fn(),
+  updateCourseApi: vi.fn(),
   enqueue: vi.fn(),
 }));
 
@@ -16,6 +18,9 @@ vi.mock('../api/client.ts', () => ({
   api: {
     updateVehicle: updateVehicleApi,
     createVehicle: vi.fn(),
+    updatePerson: updatePersonApi,
+    createPerson: vi.fn(),
+    updateDriverCourse: updateCourseApi,
   },
 }));
 
@@ -29,6 +34,8 @@ import { RepositoryErrorCode } from './types.ts';
 describe('escrituras encoladas al perder la red', () => {
   beforeEach(() => {
     updateVehicleApi.mockReset();
+    updatePersonApi.mockReset();
+    updateCourseApi.mockReset();
     enqueue.mockReset();
     enqueue.mockResolvedValue(undefined);
   });
@@ -59,5 +66,26 @@ describe('escrituras encoladas al perder la red', () => {
     await expect(webRepository.vehicles.update(7, {})).rejects.toThrow('La placa ya está registrada');
 
     expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('también encola la edición de personas y del curso vial', async () => {
+    updatePersonApi.mockRejectedValue(new TypeError('Failed to fetch'));
+    updateCourseApi.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(webRepository.persons.update(3, { fullName: 'X' })).rejects.toMatchObject({
+      code: RepositoryErrorCode.OFFLINE,
+    });
+    await expect(
+      webRepository.drivers.update(9, { certificateNumber: 'CV-2026-009' })
+    ).rejects.toMatchObject({
+      code: RepositoryErrorCode.OFFLINE,
+    });
+
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ entity: 'persons', entityId: 3, operation: 'UPDATE' })
+    );
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ entity: 'courses', entityId: 9, operation: 'UPDATE' })
+    );
   });
 });

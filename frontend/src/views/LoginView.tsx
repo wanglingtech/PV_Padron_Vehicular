@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Mail, CarFront, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
-import { getStoredCompanyBrand } from '../utils/pdf-export.ts';
+import { getStoredCompanyBrand } from '../utils/company-brand.ts';
 import { Alert } from '../utils/sweetalert.ts';
 
 interface LoginViewProps {

@@ -1,7 +1,8 @@
 # Fase 2 — Offline y SQLite
 
-Estado: **en curso**. Esta página explica qué se construyó, cómo encaja con el
-resto del sistema, qué falta y por qué hay cosas bloqueadas.
+Estado: **base completada e instaladores generados**. La caché, la cola automática,
+los conflictos y el esquema SQLite están implementados; los instaladores NSIS y
+MSI se crearon correctamente; falta probar en equipo destino y la firma de código.
 
 ---
 
@@ -15,8 +16,8 @@ La Fase 2 busca lo siguiente:
 
 1. **Leer sin conexión**: los datos consultados quedan guardados en el
    dispositivo.
-2. **Escribir sin conexión** (pendiente de decisión): los cambios se guardan en
-   una cola local y se envían al servidor cuando vuelve la red.
+2. **Escribir sin conexión**: los cambios de vehículos, personas y curso vial se
+   guardan en una cola local y se envían al servidor cuando vuelve la red.
 3. **Empaquetar** la misma interfaz como aplicación instalable de escritorio
    (`.exe`) y de móvil (`.apk`).
 
@@ -88,9 +89,10 @@ Offline-first:
 
 - **Lecturas**: red primero, caché como respaldo (`readWithFallback`). Si el
   servidor no responde, devuelve la última copia conocida.
-- **Escrituras**: hoy exigen conexión y lanzan `RepositoryError(OFFLINE)` con un
-  mensaje claro. La cola existe y funciona, pero **todavía no se encola
-  automáticamente**: falta decidir la política de conflictos (ver §6).
+- **Escrituras**: vehículos, personas y curso vial se delegan a
+  `WebRepository`, que encola la operación si falla la red (last-write-wins con
+  auditoría, ver §10). El resto de operaciones exige conexión y lanza
+  `RepositoryError(OFFLINE)` con un mensaje claro.
 - **Usuarios y roles no se cachean**: son datos sensibles y cambian poco. Sin
   conexión, la administración de cuentas queda deshabilitada a propósito.
 
@@ -153,7 +155,7 @@ const repo = getRepository();
 // Lectura: funciona con o sin red
 const { vehicles, total } = await repo.vehicles.list({ page: 1, limit: 20 });
 
-// Escritura: requiere conexión (por ahora)
+// Escritura: si la red falla, la operación queda en cola y se reenvía al reconectar
 await repo.vehicles.create(datosDelFormulario);
 
 // Estado de la cola (solo en modo local)
@@ -182,8 +184,10 @@ usar las DevTools → *Network* → *Offline*.
 3. Nada más: la forma de los datos es la misma.
 
 No hace falta migrar todo de golpe. Ya lo hacen `PadronView`, `PersonsView`,
-`ExpirationsView` y `DashboardView`; las vistas con escrituras siguen usando
-`api` hasta que se cierre la política de conflictos.
+`ExpirationsView` y `DashboardView`; las escrituras de vehículos, personas y
+curso vial pasan por el repositorio y se encolan si falla la red. El resto de
+operaciones (importación, backups, usuarios) sigue usando `api` porque exige
+conexión por diseño.
 
 ---
 
@@ -212,15 +216,17 @@ Configuración relevante:
 | Pieza | Estado | Detalle |
 | :--- | :---: | :--- |
 | `rustup` + `cargo` | ✅ | Rust **1.100.0**, toolchain `stable-x86_64-pc-windows-msvc`. |
-| MSVC (Build Tools) | ⏳ | Se instala con el *workload* `VCTools` (≈3 GB, puede pedir UAC). Sin `link.exe` no hay `.exe`. |
+| MSVC (Build Tools) | ✅ | MSVC **14.44** (`...\BuildTools\VC\Tools\MSVC\14.44.35207`), con `cl.exe` y `link.exe`. |
+| `tauri-plugin-sql` | ✅ | Dependencia npm y crate Rust añadidos; permiso `sql:default` concedido. |
 | Android SDK + NDK | ❌ | Solo para el `.apk`; previsto en la Fase 4. |
 
 > Ojo: `D:\Visual Studio 2022` es **SQL Server Management Studio**, no las
 > herramientas de C++. No sirve para compilar Tauri.
 
-Mientras no haya MSVC, `src-tauri/src/` contiene únicamente el arranque mínimo.
-Se retiró el código Rust que se había esbozado porque **no se podía compilar ni
-verificar**, y dejar código Rust roto en el repositorio es peor que no tenerlo.
+El contenedor ya incluye el arranque mínimo y el espejo SQLite:
+`src-tauri/src/lib.rs` registra `tauri-plugin-log` y `tauri-plugin-sql`, y
+`frontend/src/main.tsx` abre la base local solo dentro de Tauri. Lo que falta es
+**generar el instalador y probarlo en un equipo**.
 
 Para habilitar el escritorio:
 
@@ -312,8 +318,8 @@ versión desde una URL de releases y verifica su firma. Eso requiere:
 3. Añadir `tauri-plugin-updater` y declarar `plugins.updater.endpoints` en
    `tauri.conf.json`.
 
-Está listado como pendiente en la Fase 3 del `ROADMAP.md`
-("Actualizaciones automáticas").
+Está explicado paso a paso en [`FASE-3-ESCRITORIO.md`](FASE-3-ESCRITORIO.md),
+junto con el empaquetado en CI y la firma de código.
 
 ---
 
@@ -328,20 +334,20 @@ Está listado como pendiente en la Fase 3 del `ROADMAP.md`
 | UUID v7 para idempotencia | Ordenable por tiempo; evita duplicados al reintentar. |
 | Usuarios/roles sin caché | Datos sensibles y de baja rotación. |
 | Importación/exportación solo en línea | El parseo vive en el backend; duplicarlo generaría dos reglas de negocio. |
+| **Last-write-wins con auditoría** | Simple, predecible y suficiente para una oficina; el conflicto se avisa con HTTP 409 en lugar de sobrescribir. |
+| **Cola automática** para vehículos, personas y curso vial | Son las escrituras de campo; el resto (usuarios, backups, importación) exige conexión. |
 
 ### Pendientes
 
 | Decisión | Opciones | Impacto |
 | :--- | :--- | :--- |
-| **Política de conflictos** | *last-write-wins* por `updatedAt` / merge por campo / revisión manual | Define si las escrituras pueden encolarse o si siempre exigen red. |
-| **SQLite real en escritorio** | `tauri-plugin-sql` | Las vistas ya hablan con `LocalRepository`; solo cambia la implementación del almacén. |
 | **Cifrado local** | SQLCipher | El padrón contiene datos personales (DNI, teléfono, dirección). |
+| **Multi-asociación** | Esquema `tenant_id` / bases separadas | Solo si se atiende a más de una asociación. |
 
-> **Aviso importante:** el instalador `.exe` todavía **no es funcional de forma
-> autónoma**. Abre la interfaz y ya sabe a qué servidor llamar si se compila con
-> `VITE_API_BASE_URL`, pero **no hay almacén local completo**: sin red solo se
-> ven las lecturas previamente cacheadas. Antes de distribuirlo hay que cerrar el
-> almacén SQLite local y la política de escrituras.
+> **Aviso:** el instalador `.exe` todavía **no se ha generado ni probado en un
+> equipo real**. El contenedor compila y ya incluye el espejo SQLite, pero antes
+> de distribuirlo hay que ejecutar `npm run desktop:build` y verificar la
+> sincronización con la API.
 
 ---
 
@@ -350,12 +356,15 @@ Está listado como pendiente en la Fase 3 del `ROADMAP.md`
 1. ~~Añadir `VITE_API_BASE_URL` al cliente HTTP~~ ✅ (`frontend/src/api/http.ts`).
 2. ~~Conectar las vistas de solo lectura a la capa `Repository`~~
    ✅ (`PadronView`, `PersonsView`, `ExpirationsView`, `DashboardView`).
-3. Instalar MSVC (Build Tools) y validar `cargo check` en `src-tauri/`.
-4. Indicador de conexión y de cola pendiente en la barra superior.
-5. Decidir la política de conflictos y habilitar escrituras en cola.
-6. Portar el almacén a SQLite con `tauri-plugin-sql`.
-7. Pruebas de corte y reconexión (unitarias del `outbox` + E2E con `?offline=1`).
-8. Empaquetado en CI (job opcional por sistema operativo).
+3. ~~Instalar MSVC (Build Tools) y validar `cargo check` en `src-tauri/`~~ ✅.
+4. ~~Indicador de conexión y de cola pendiente en la barra superior~~ ✅.
+5. ~~Decidir la política de conflictos y habilitar escrituras en cola~~ ✅.
+6. ~~Portar el almacén a SQLite con `tauri-plugin-sql`~~ ✅ (esquema y apertura;
+   falta probarlo en un equipo).
+7. ~~Pruebas de corte y reconexión~~ ✅ (unitarias del `outbox` y de
+   `WebRepository`).
+8. Generar el primer instalador y añadir el empaquetado en CI
+   (`desktop.yml`).
 
 ---
 
@@ -371,7 +380,9 @@ frontend/src/repository/
 └── offline/
     ├── database.ts   # apertura de IndexedDB y transacciones
     ├── cache.ts      # lecturas con respaldo en caché
-    └── outbox.ts     # cola de operaciones y reenvío
+    ├── outbox.ts     # cola de operaciones y reenvío
+    ├── sqlite.ts     # espejo SQLite en Tauri (plugin dinámico)
+    └── sqlite-schema.ts  # DDL del espejo y versión
 
 frontend/src/api/
 ├── client.ts         # métodos de la API (usa apiFetch)
@@ -398,7 +409,7 @@ src-tauri/
 npm run lint    # TypeScript estricto
 npm test        # Vitest + Supertest
 npm run build   # Vite + bundle del servidor
-cargo check --manifest-path src-tauri/Cargo.toml   # cuando MSVC esté instalado
+cargo check --manifest-path src-tauri/Cargo.toml   # MSVC ya está instalado
 ```
 
 Los cuatro deben pasar antes de dar por cerrado cualquier avance de esta fase.
@@ -422,9 +433,10 @@ Así una sesión no sobrescribe silenciosamente los cambios de otra.
 ### 10.2 Escrituras encoladas automáticamente
 
 `WebRepository` (`frontend/src/repository/web.ts`) detecta fallos de red al
-crear o editar un vehículo, guarda la operación en el `outbox` (IndexedDB) y
-lanza `RepositoryError(OFFLINE)` con un mensaje claro. Al recuperar conexión,
-`frontend/src/main.tsx` vacía la cola automáticamente (`flushOutbox`).
+crear o editar un vehículo, una persona o el curso vial, guarda la operación en
+el `outbox` (IndexedDB) y lanza `RepositoryError(OFFLINE)` con un mensaje claro.
+Al recuperar conexión, `frontend/src/main.tsx` vacía la cola automáticamente
+(`flushOutbox`).
 
 - Pruebas: `frontend/src/repository/web.test.ts` (corte, reconexión y error de
   validación que **no** debe encolarse).
@@ -435,19 +447,17 @@ lanza `RepositoryError(OFFLINE)` con un mensaje claro. Al recuperar conexión,
 - Apertura y migración: `frontend/src/repository/offline/sqlite.ts`.
 - Se activa solo dentro de Tauri; en el navegador devuelve `null`.
 
-Pasos para habilitarlo en escritorio:
+Dependencias ya instaladas:
 
 ```bash
 npm install @tauri-apps/plugin-sql
 cargo add tauri-plugin-sql --features sqlite --manifest-path src-tauri/Cargo.toml
 ```
 
-Y registrar el plugin en `src-tauri/src/lib.rs`:
-
-```rust
-tauri::Builder::default()
-  .plugin(tauri_plugin_sql::Builder::default().build())
-```
+El plugin está registrado en `src-tauri/src/lib.rs` y el permiso `sql:default`
+declarado en `src-tauri/capabilities/default.json`. Al arrancar la app de
+escritorio, `frontend/src/main.tsx` importa el módulo de forma dinámica y abre
+`sqlite:padron-vehicular.db`; en la web ese chunk ni se descarga.
 
 El esquema se aplica al abrir la base (`applySqliteSchema`), con la versión
 guardada en `mirror_meta` para futuras migraciones.

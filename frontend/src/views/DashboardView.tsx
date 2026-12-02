@@ -19,7 +19,14 @@ import {
 import { DashboardStats, ExpirationItem } from '../types/index.ts';
 import { getRepository } from '../repository/index.ts';
 import { StatusBadge } from '../components/common/StatusBadge.tsx';
-import { StatCardsWithCharts } from '../components/dashboard/StatCardsWithCharts.tsx';
+
+// Recharts pesa más que el resto del panel: las tarjetas de indicadores se
+// pintan primero y las gráficas se cargan justo después.
+const StatCardsWithCharts = React.lazy(() =>
+  import('../components/dashboard/StatCardsWithCharts.tsx').then((m) => ({
+    default: m.StatCardsWithCharts,
+  }))
+);
 
 interface DashboardViewProps {
   onNavigateToPadron: () => void;
@@ -213,13 +220,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Sección de Tarjetas Estadísticas con Gráficas (Recharts) */}
-      <StatCardsWithCharts
-        stats={stats}
-        expirations={expirations}
-        onNavigateToPadron={onNavigateToPadron}
-        onNavigateToExpirations={onNavigateToExpirations}
-      />
+      {/* Sección de Tarjetas Estadísticas con Gráficas (Recharts, carga diferida) */}
+      <React.Suspense
+        fallback={
+          <div
+            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            aria-hidden="true"
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-28 animate-pulse rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900"
+              />
+            ))}
+          </div>
+        }
+      >
+        <StatCardsWithCharts
+          stats={stats}
+          expirations={expirations}
+          onNavigateToPadron={onNavigateToPadron}
+          onNavigateToExpirations={onNavigateToExpirations}
+        />
+      </React.Suspense>
 
       {/* Accesos Rápidos */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

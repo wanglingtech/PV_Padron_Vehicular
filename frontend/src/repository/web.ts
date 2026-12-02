@@ -51,7 +51,7 @@ const esFalloDeRed = (error: any): boolean => {
  * perderla: se reenviará al recuperar conexión (last-write-wins con auditoría).
  */
 async function encolarSiEsRed(
-  entity: 'vehicles' | 'persons',
+  entity: 'vehicles' | 'persons' | 'courses',
   entityId: number | null,
   operation: MutationOperation,
   payload: Record<string, unknown>,
@@ -89,7 +89,7 @@ const vehicleRepository: VehicleRepository = {
     try {
       return await api.createVehicle(input);
     } catch (error) {
-      if (await encolarSiEsRed('vehicles', null, MutationOperation.CREATE, input as any, error)) {
+      if (await encolarSiEsRed('vehicles', null, MutationOperation.CREATE, { ...input }, error)) {
         throw new RepositoryError(
           RepositoryErrorCode.OFFLINE,
           'Sin conexión: la unidad quedó en cola y se enviará automáticamente al reconectar.'
@@ -103,7 +103,7 @@ const vehicleRepository: VehicleRepository = {
     try {
       return await api.updateVehicle(id, input);
     } catch (error) {
-      if (await encolarSiEsRed('vehicles', id, MutationOperation.UPDATE, input as any, error)) {
+      if (await encolarSiEsRed('vehicles', id, MutationOperation.UPDATE, { ...input }, error)) {
         throw new RepositoryError(
           RepositoryErrorCode.OFFLINE,
           'Sin conexión: los cambios quedaron en cola y se enviarán automáticamente al reconectar.'
@@ -138,9 +138,33 @@ const personRepository: PersonRepository = {
 
   get: (id) => api.getPerson(id),
 
-  create: (input) => api.createPerson(input),
+  create: async (input) => {
+    try {
+      return await api.createPerson(input);
+    } catch (error) {
+      if (await encolarSiEsRed('persons', null, MutationOperation.CREATE, { ...input }, error)) {
+        throw new RepositoryError(
+          RepositoryErrorCode.OFFLINE,
+          'Sin conexión: la persona quedó en cola y se enviará automáticamente al reconectar.'
+        );
+      }
+      throw error;
+    }
+  },
 
-  update: (id, input) => api.updatePerson(id, input),
+  update: async (id, input) => {
+    try {
+      return await api.updatePerson(id, input);
+    } catch (error) {
+      if (await encolarSiEsRed('persons', id, MutationOperation.UPDATE, { ...input }, error)) {
+        throw new RepositoryError(
+          RepositoryErrorCode.OFFLINE,
+          'Sin conexión: los cambios de la persona quedaron en cola y se enviarán al reconectar.'
+        );
+      }
+      throw error;
+    }
+  },
 };
 
 // ============================================
@@ -166,7 +190,21 @@ const documentRepository: DocumentRepository = {
 const driverCourseRepository: DriverCourseRepository = {
   list: (query) => api.getDriversWithCourses(query),
 
-  update: (driverId, data) => api.updateDriverCourse(driverId, data),
+  update: async (driverId, data) => {
+    try {
+      return await api.updateDriverCourse(driverId, data);
+    } catch (error) {
+      if (
+        await encolarSiEsRed('courses', driverId, MutationOperation.UPDATE, { ...data }, error)
+      ) {
+        throw new RepositoryError(
+          RepositoryErrorCode.OFFLINE,
+          'Sin conexión: los datos del curso vial quedaron en cola y se enviarán al reconectar.'
+        );
+      }
+      throw error;
+    }
+  },
 };
 
 // ============================================

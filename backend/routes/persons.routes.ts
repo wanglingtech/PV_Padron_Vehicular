@@ -7,8 +7,8 @@ import { getPersonsList, updatePerson } from '../db/vehicles.ts';
 import { requireAuth, requireModule, type AuthRequest } from '../middleware/auth.ts';
 import { validateBody, validateParam } from '../middleware/validate.ts';
 import { writeLimiter } from '../middleware/rate-limit.ts';
-import { PersonUpdateSchema } from '../utils/validation.ts';
-import { listContacts } from '../services/contacts.service.ts';
+import { ContactPhoneSchema, PersonUpdateSchema } from '../utils/validation.ts';
+import { listContacts, updateContactPhone } from '../services/contacts.service.ts';
 
 export function registerPersonRoutes(app: Express): void {
   // Listado de personas registradas
@@ -70,6 +70,41 @@ export function registerPersonRoutes(app: Express): void {
       } catch (error: any) {
         console.error('Error in GET /api/contacts:', error);
         res.status(500).json({ error: error.message || 'Error al listar contactos' });
+      }
+    }
+  );
+
+  // Agregar, corregir o limpiar el número de WhatsApp de un contacto
+  app.put(
+    '/api/contacts/:sourceType/:sourceId/phone',
+    requireAuth,
+    requireModule('directorio-contacto', 'write'),
+    writeLimiter,
+    validateParam('sourceId'),
+    validateBody(ContactPhoneSchema),
+    async (req: AuthRequest, res) => {
+      try {
+        const sourceType = req.params.sourceType;
+        if (sourceType !== 'user' && sourceType !== 'person') {
+          return res.status(400).json({ error: 'El tipo de contacto debe ser «user» o «person».' });
+        }
+
+        const user = {
+          email: req.user?.email || 'admin@transporte.pe',
+          name: req.user?.name || 'Administrador',
+        };
+
+        const result = await updateContactPhone({
+          sourceType,
+          sourceId: Number(req.params.sourceId),
+          phone: req.body.phone,
+          user,
+        });
+
+        res.json(result);
+      } catch (error: any) {
+        console.error('Error in PUT /api/contacts/:sourceType/:sourceId/phone:', error);
+        res.status(400).json({ error: error.message || 'Error al guardar el teléfono' });
       }
     }
   );

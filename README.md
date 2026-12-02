@@ -14,7 +14,7 @@ Permite mantener un padrón depurado, gestionar propietarios y conductores, cont
   <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black" />
 </p>
 
-> ✅ **Estado del proyecto:** Fase 1 completada. Autenticación real con argon2id, JWT firmado y cookie `HttpOnly`; RBAC en servidor; 277 pruebas automatizadas; E2E con Playwright; auditoría con axe-core; `npm audit` sin vulnerabilidades altas. Listo para uso real con datos de la asociación.
+> ✅ **Estado del proyecto:** Fase 1 completada y Fase 2 cerrada en su base. Autenticación real con argon2id, JWT firmado y cookie `HttpOnly`; RBAC en servidor; **296 pruebas automatizadas**; E2E con Playwright; auditoría con axe-core; `npm audit` sin vulnerabilidades altas. Importación/exportación Excel verificada con la planilla real de constatación 2026; caché offline, cola automática y conflictos last-write-wins; contenedor de escritorio Tauri con SQLite e impresión directa. Listo para uso real con datos de la asociación.
 
 ---
 
@@ -374,7 +374,7 @@ Copia `.env.example` y completa los valores. **Nunca subas tu `.env` real.**
 | `npm start` | Ejecuta el servidor compilado (`dist/server.cjs`). |
 | `npm run preview` | Previsualiza el build de Vite. |
 | `npm run lint` | Verificación de tipos con TypeScript en modo estricto (`tsc --noEmit`). |
-| `npm test` | Pruebas automatizadas (Vitest + Supertest, **277 pruebas en 18 archivos**) sobre la base `padron_vehicular_test`. |
+| `npm test` | Pruebas automatizadas (Vitest + Supertest, **296 pruebas en 22 archivos**) sobre la base `padron_vehicular_test`. |
 | `npm run test:watch` | Modo interactivo de las pruebas. |
 | `npm run test:e2e` | Pruebas E2E con Playwright (puerto 3100, base `padron_vehicular_test`). |
 | `npm run test:coverage` | Suite con informe de cobertura (objetivo ≥ 60 %). |
@@ -462,9 +462,9 @@ El plan por fases (web, escritorio, móvil, offline y SQLite) está en [`docs/ma
 | Fase | Objetivo |
 | :--- | :--- |
 | **0. Base** | Repositorio, documentación, CI y despliegue web. |
-| **1. Web estable** | Autenticación real, RBAC en servidor, pruebas y accesibilidad. |
-| **2. Offline** | Capa de datos local con SQLite y sincronización. |
-| **3. Escritorio** | Tauri (recomendado) o Electron con la misma base de código. |
+| **1. Web estable** | Autenticación real, RBAC en servidor, pruebas y accesibilidad. ✅ |
+| **2. Offline** | Caché IndexedDB, cola automática, conflictos y espejo SQLite. ✅ (base) |
+| **3. Escritorio** | Tauri v2, SQLite local, impresión directa y CI de instaladores. 🚧 |
 | **4. Móvil** | Capacitor / PWA con cámara y almacenamiento local. |
 | **5. Escala** | Observabilidad, backups automáticos y multi-asociación. |
 
@@ -494,6 +494,8 @@ La documentación vive en `docs/`, organizada en tres carpetas:
 | [`docs/markdown/VERIFICACION.md`](docs/markdown/VERIFICACION.md) | Checklist de verificación y smoke test de la Fase 0. |
 | [`docs/markdown/ROADMAP.md`](docs/markdown/ROADMAP.md) | Fases y pendientes. |
 | [`docs/markdown/FASE-2-OFFLINE.md`](docs/markdown/FASE-2-OFFLINE.md) | Capa offline: caché, cola de sincronización y empaquetado Tauri. |
+| [`docs/markdown/FASE-3-ESCRITORIO.md`](docs/markdown/FASE-3-ESCRITORIO.md) | App de escritorio: build, SQLite, impresión, actualizaciones y CI. |
+| [`docs/markdown/IMPORTACION-EXPORTACION.md`](docs/markdown/IMPORTACION-EXPORTACION.md) | Formatos Excel, mapeo de columnas y reglas de actualización. |
 | [`docs/markdown/DESPLIEGUE.md`](docs/markdown/DESPLIEGUE.md) | Vercel, Railway, Supabase/Neon. |
 | [`docs/markdown/CALIDAD.md`](docs/markdown/CALIDAD.md) | Indicadores de calidad y cómo medirlos. |
 | [`docs/markdown/SEGURIDAD.md`](docs/markdown/SEGURIDAD.md) | Modelo de amenazas y deuda técnica. |

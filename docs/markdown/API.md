@@ -94,7 +94,33 @@ curl -X POST http://localhost:3000/api/vehicles \
 | :--- | :--- | :---: | :--- |
 | GET | `/api/persons` | — | Directorio de propietarios/conductores. |
 | PUT | `/api/persons/:id` | 🔒 👑 | Actualiza una persona. |
-| GET | `/api/contacts` | — | Contactos agrupados por rol (WhatsApp). |
+| GET | `/api/contacts` | 🔒 | Contactos agrupados por rol (WhatsApp). |
+| PUT | `/api/contacts/:sourceType/:sourceId/phone` | 🔒 👑 | Agrega, corrige o limpia el número de WhatsApp (`user` o `person`). |
+
+---
+
+## Rutas y rotación de conductores
+
+| Método | Ruta | Auth | Descripción |
+| :--- | :--- | :---: | :--- |
+| GET | `/api/routes` | 🔒 | Rutas con trazado, paraderos y grupos de la semana. |
+| POST | `/api/routes` | 🔒 ✍️ | Crea una ruta. |
+| PUT | `/api/routes/:id` | 🔒 ✍️ | Actualiza una ruta. |
+| DELETE | `/api/routes/:id` | 🔒 ✍️ | Elimina una ruta. |
+| PUT | `/api/vehicles/:id/route` | 🔒 ✍️ | Asigna o quita la ruta de una unidad. |
+| GET | `/api/route-groups` | 🔒 | Grupos de conductores con integrantes. |
+| POST | `/api/route-groups` | 🔒 ✍️ | Crea un grupo. |
+| PUT | `/api/route-groups/:id` | 🔒 ✍️ | Actualiza un grupo. |
+| DELETE | `/api/route-groups/:id` | 🔒 ✍️ | Elimina un grupo y sus asignaciones. |
+| PUT | `/api/route-groups/:id/members` | 🔒 ✍️ | Reemplaza los integrantes del grupo. |
+| GET | `/api/route-rotations?weekStart=YYYY-MM-DD` | 🔒 | Rotación de una semana. |
+| POST | `/api/route-rotations` | 🔒 ✍️ | Crea o actualiza una asignación semanal. |
+| DELETE | `/api/route-rotations/:id` | 🔒 ✍️ | Quita una asignación. |
+| POST | `/api/route-rotations/rotate` | 🔒 ✍️ | Genera la rotación de la semana siguiente. |
+
+> ✍️ = requiere permiso de escritura del módulo `rutas` (Secretaría General,
+> Registrador de Unidades y roles con permisos completos). El operario no tiene
+> acceso al módulo.
 
 ---
 

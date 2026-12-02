@@ -9,7 +9,7 @@ npm run test:coverage # suite con informe de cobertura
 npm run test:e2e      # flujos E2E con Playwright
 ```
 
-Estado actual: **277 pruebas en 18 archivos** (Vitest + Supertest) y **10 flujos E2E** (Playwright), todo en verde.
+Estado actual: **296 pruebas en 22 archivos** (Vitest + Supertest) y **10 flujos E2E** (Playwright), todo en verde.
 
 ---
 
@@ -71,14 +71,17 @@ npm run test:e2e               # E2E en el puerto 3100 (no toca la base real)
 | `write-routes.happy-path.test.ts` | Camino feliz de las rutas de escritura principales. |
 | `validation.test.ts` | Esquemas Zod y mensajes de error en español. |
 | `date-utils.test.ts` | Semáforo de vencimientos y estado documental del vehículo. |
-| `excel-handler.test.ts` | Previsualización, clasificación, conflictos y exportación Excel con ExcelJS. |
+| `excel-handler.test.ts` | Previsualización, clasificación, conflictos, planilla real de constatación (conductor y licencia) y exportación con ExcelJS. |
 | `upload.service.test.ts` | Tipo, tamaño, nombre seguro y firma binaria de los archivos subidos. |
 | `ai-document.test.ts` | Validación de documentos para IA y diagnóstico de filas extraídas de PDF. |
 | `backup-service.test.ts` | Exportación y restauración de la base. |
 | `portal.test.ts` | Publicaciones y eventos públicos, permisos de escritura, publicación y eliminación. |
 | `env.test.ts` | Reglas de seguridad: `JWT_SECRET` obligatorio en producción, cookies seguras, tokens `dev-*` deshabilitados en producción. |
+| `conflict.test.ts` | Last-write-wins: acepta escrituras nuevas, descarta obsoletas e ignora fechas inválidas. |
+| `web.test.ts` | Escrituras encoladas al perder la red (vehículos, personas y curso vial), reconexión y errores de validación que no se encolan. |
+| `outbox.test.ts` | UUID v7 para idempotencia y orden de la cola. |
 
-Total: **277 pruebas**.
+Total: **296 pruebas**.
 
 ---
 
@@ -196,6 +199,11 @@ El workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) tiene t
 El E2E con Playwright se ejecuta en local sobre el puerto dedicado. Para llevarlo a
 CI haría falta instalar Chromium (`npx playwright install --with-deps chromium`) y un
 servicio PostgreSQL; queda como mejora pendiente.
+
+El empaquetado de escritorio vive en
+[`.github/workflows/desktop.yml`](../../.github/workflows/desktop.yml): compila
+NSIS/MSI, AppImage/DEB y DMG en runners separados y sube los instaladores como
+artefactos. No se ejecuta en cada push (compilar Rust tarda varios minutos).
 
 ---
 

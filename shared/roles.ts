@@ -42,6 +42,13 @@ export const SYSTEM_MODULES_CONFIG: Array<{
     description: 'Padrón maestro, búsqueda avanzada, filtros, exportaciones e historial',
   },
   {
+    id: 'rutas',
+    name: 'Rutas & Rotación de Conductores',
+    category: 'Operaciones',
+    description:
+      'Trazados, paraderos y geocercas de las líneas de la asociación, grupos de conductores y rotación semanal',
+  },
+  {
     id: 'nuevo',
     name: 'Registrar Nueva Unidad',
     category: 'Operaciones',
@@ -203,6 +210,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       'curso-vial': 'read',
       vencimientos: 'read',
       'directorio-contacto': 'read',
+      rutas: 'read',
       'operario-portal': 'write',
     }),
   },
@@ -223,6 +231,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       'importar-exportar': 'write',
       historial: 'read',
       'directorio-contacto': 'read',
+      rutas: 'read',
       configuracion: 'read',
       'backup-migracion': 'read',
     }),
@@ -243,6 +252,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       vencimientos: 'write',
       historial: 'read',
       'directorio-contacto': 'read',
+      rutas: 'read',
     }),
   },
   {
@@ -261,6 +271,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       vencimientos: 'read',
       historial: 'read',
       'directorio-contacto': 'write',
+      rutas: 'write',
       'gestion-portal': 'write',
     }),
   },
@@ -280,6 +291,7 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
       'curso-vial': 'read',
       vencimientos: 'read',
       'directorio-contacto': 'read',
+      rutas: 'write',
     }),
   },
 ];

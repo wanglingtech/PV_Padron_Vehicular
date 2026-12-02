@@ -1,21 +1,16 @@
 //! Contenedor Tauri del Padrón Vehicular.
 //!
-//! Estado Fase 2: andamiaje mínimo. La app abre el frontend React ya existente
-//! (`npm run dev` en desarrollo, `dist/` en producción).
+//! La app reutiliza la SPA React/Vite existente (`dist/` en producción) y el
+//! cliente API. El almacén local es SQLite vía `tauri-plugin-sql`, con el
+//! esquema espejo definido en `frontend/src/repository/offline/sqlite-schema.ts`.
 //!
-//! Lo que falta y dónde va:
-//!  - Base SQLite local  → módulo `db` + `tauri-plugin-sql`.
-//!  - Comandos al front  → módulo `commands` + `invoke_handler`.
-//!  - Cola de sincronización → módulo `sync`.
-//!
-//! No se implementan todavía porque el equipo aún no tiene instalado el
-//! toolchain de Rust (`rustup` + Build Tools de Visual Studio), así que no
-//! podrían compilarse ni verificarse.
+//! Ver `docs/markdown/FASE-2-OFFLINE.md` y `docs/markdown/FASE-3-ESCRITORIO.md`.
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
+        .plugin(tauri_plugin_sql::Builder::default().build())
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Tauri");
 }

@@ -16,11 +16,15 @@ import {
   Sparkles,
   Info,
   X,
+  PhoneOff,
+  Pencil,
+  Loader2,
 } from 'lucide-react';
 import { ContactItem, ContactsResponse } from '../types/index.ts';
 import { api } from '../api/client.ts';
 import { PersonAvatar } from '../components/common/PersonAvatar.tsx';
 import { useToast } from '../components/common/Toast.tsx';
+import { useAuth } from '../context/AuthContext.tsx';
 
 // Hook para debounce de búsqueda
 function useDebounce<T>(value: T, delay: number): T {
@@ -30,6 +34,13 @@ function useDebounce<T>(value: T, delay: number): T {
     return () => clearTimeout(handler);
   }, [value, delay]);
   return debouncedValue;
+}
+
+// Un número es contactable por WhatsApp si tiene 9 dígitos (celular Perú) o
+// 11 empezando por 51. Se usa como respaldo si la API no envía `hasPhone`.
+function isWhatsAppPhone(phone?: string | null): boolean {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length === 9 || (digits.length === 11 && digits.startsWith('51'));
 }
 
 // Limpia el número telefónico para WhatsApp con código de país Perú (51)
@@ -51,6 +62,8 @@ function getWhatsAppUrl(phone: string, fullName: string, customText?: string): s
 
 export const ContactsDirectoryView: React.FC = () => {
   const { showToast } = useToast();
+  const { canWrite } = useAuth();
+  const canEditPhone = canWrite('directorio-contacto');
 
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -75,15 +88,20 @@ export const ContactsDirectoryView: React.FC = () => {
   const [messageTemplate, setMessageTemplate] = useState<'operativa' | 'asamblea' | 'documentos' | 'personalizado'>('operativa');
   const [customMessage, setCustomMessage] = useState('');
 
+  // Edición del número de WhatsApp (agregar / corregir)
+  const [phoneEditorContact, setPhoneEditorContact] = useState<ContactItem | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
+
   // Bloquear scroll de fondo cuando el modal esté abierto
   useEffect(() => {
-    if (selectedContactForMessage) {
+    if (selectedContactForMessage || phoneEditorContact) {
       document.body.style.overflow = 'hidden';
       return () => {
         document.body.style.overflow = '';
       };
     }
-  }, [selectedContactForMessage]);
+  }, [selectedContactForMessage, phoneEditorContact]);
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -95,7 +113,17 @@ export const ContactsDirectoryView: React.FC = () => {
         limit: pageSize,
       });
 
-      setContacts(res.contacts);
+      // Se recalcula `hasPhone` cuando la API no lo envía (servidor antiguo) o
+      // cuando llega un número real: así no se ocultan teléfonos válidos.
+      setContacts(
+        res.contacts.map((contact) => ({
+          ...contact,
+          hasPhone:
+            typeof contact.hasPhone === 'boolean'
+              ? contact.hasPhone
+              : isWhatsAppPhone(contact.phone),
+        }))
+      );
       setTotal(res.total);
       setTotalPages(res.totalPages);
       setRolesSummary(res.rolesSummary);
@@ -117,10 +145,61 @@ export const ContactsDirectoryView: React.FC = () => {
   }, [debouncedSearch, selectedRole]);
 
   const handleCopyPhone = (contact: ContactItem) => {
+    if (!contact.hasPhone) {
+      showToast(`${contact.fullName} no tiene un número de WhatsApp registrado.`, 'error');
+      return;
+    }
     navigator.clipboard.writeText(contact.phone);
     setCopiedId(contact.id);
     showToast(`Número de ${contact.fullName} copiado: ${contact.phone}`, 'success');
     setTimeout(() => setCopiedId(null), 2500);
+  };
+
+  const openPhoneEditor = (contact: ContactItem) => {
+    setPhoneEditorContact(contact);
+    setPhoneDraft(contact.hasPhone ? contact.phone : '');
+  };
+
+  const handleSavePhone = async (overridePhone?: string) => {
+    if (!phoneEditorContact) return;
+
+    const trimmed = (overridePhone ?? phoneDraft).trim();
+    const digits = trimmed.replace(/[\s()-]/g, '');
+
+    if (digits !== '' && !/^(\+?51)?9\d{8}$/.test(digits)) {
+      showToast('Ingresa un celular peruano válido de 9 dígitos (empieza con 9).', 'error');
+      return;
+    }
+
+    try {
+      setSavingPhone(true);
+      const res = await api.updateContactPhone(
+        phoneEditorContact.sourceType,
+        phoneEditorContact.sourceId,
+        trimmed
+      );
+
+      setContacts((prev) =>
+        prev.map((c) =>
+          c.id === phoneEditorContact.id
+            ? { ...c, phone: res.phone, hasPhone: res.hasPhone }
+            : c
+        )
+      );
+
+      showToast(
+        res.hasPhone
+          ? `Número de ${phoneEditorContact.fullName} actualizado.`
+          : `Número de ${phoneEditorContact.fullName} eliminado.`,
+        'success'
+      );
+      setPhoneEditorContact(null);
+      setPhoneDraft('');
+    } catch (error: any) {
+      showToast(error.message || 'No se pudo guardar el número.', 'error');
+    } finally {
+      setSavingPhone(false);
+    }
   };
 
   const getTemplateText = (contact: ContactItem): string => {
@@ -345,48 +424,95 @@ export const ContactsDirectoryView: React.FC = () => {
 
                       {/* 3. Teléfono y Enlace Directo a WhatsApp */}
                       <td className="py-3 px-4">
-                        <div className="flex flex-wrap items-center justify-end sm:justify-start gap-2">
-                          {/* Botón Principal para Abrir WhatsApp Directamente */}
-                          <a
-                            href={whatsappLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer shrink-0"
-                            title={`Iniciar chat de WhatsApp con ${contact.fullName}`}
-                          >
-                            <MessageCircle size={15} />
-                            <span>WhatsApp</span>
-                            <span className="font-mono text-[11px] ml-0.5">
-                              {contact.phone}
-                            </span>
-                            <ExternalLink size={12} className="opacity-80 ml-0.5" />
-                          </a>
+                        {contact.hasPhone ? (
+                          <div className="flex flex-wrap items-center justify-end sm:justify-start gap-2">
+                            {/* Botón Principal para Abrir WhatsApp Directamente */}
+                            <a
+                              href={whatsappLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer shrink-0"
+                              title={`Iniciar chat de WhatsApp con ${contact.fullName}`}
+                            >
+                              <MessageCircle size={15} />
+                              <span>WhatsApp</span>
+                              <span className="font-mono text-[11px] ml-0.5">
+                                {contact.phone}
+                              </span>
+                              <ExternalLink size={12} className="opacity-80 ml-0.5" />
+                            </a>
 
-                          {/* Botón para abrir modal con plantilla de mensaje */}
-                          <button
-                            type="button"
-                            onClick={() => setSelectedContactForMessage(contact)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 transition-colors"
-                            title="Seleccionar plantilla de mensaje rápido"
-                          >
-                            <Send size={12} className="text-emerald-700 dark:text-emerald-400" />
-                            <span className="hidden sm:inline">Plantilla</span>
-                          </button>
+                            {/* Botón para abrir modal con plantilla de mensaje */}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedContactForMessage(contact)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 transition-colors"
+                              title="Seleccionar plantilla de mensaje rápido"
+                            >
+                              <Send size={12} className="text-emerald-700 dark:text-emerald-400" />
+                              <span className="hidden sm:inline">Plantilla</span>
+                            </button>
 
-                          {/* Copiar Número */}
-                          <button
-                            type="button"
-                            onClick={() => handleCopyPhone(contact)}
-                            className="rounded-xl border border-slate-200 dark:border-slate-700 p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
-                            title="Copiar número al portapapeles"
-                          >
-                            {copiedId === contact.id ? (
-                              <Check size={14} className="text-emerald-600" />
-                            ) : (
-                              <Copy size={14} />
+                            {/* Copiar Número */}
+                            <button
+                              type="button"
+                              onClick={() => handleCopyPhone(contact)}
+                              className="rounded-xl border border-slate-200 dark:border-slate-700 p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                              title="Copiar número al portapapeles"
+                            >
+                              {copiedId === contact.id ? (
+                                <Check size={14} className="text-emerald-600" />
+                              ) : (
+                                <Copy size={14} />
+                              )}
+                            </button>
+
+                            {/* Corregir número */}
+                            {canEditPhone && (
+                              <button
+                                type="button"
+                                onClick={() => openPhoneEditor(contact)}
+                                className="rounded-xl border border-slate-200 dark:border-slate-700 p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                                title="Corregir número de WhatsApp"
+                              >
+                                <Pencil size={14} />
+                              </button>
                             )}
-                          </button>
-                        </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-end sm:justify-start gap-2">
+                            <span
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300"
+                              title="Este contacto no tiene un número válido para WhatsApp"
+                            >
+                              <PhoneOff size={14} />
+                              <span>Sin número registrado</span>
+                            </span>
+
+                            {/* Acciones deshabilitadas: no hay número con el que contactar */}
+                            <button
+                              type="button"
+                              disabled
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 px-2.5 py-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                              title="Agrega un número para habilitar WhatsApp"
+                            >
+                              <MessageCircle size={12} />
+                              <span className="hidden sm:inline">WhatsApp</span>
+                            </button>
+
+                            {canEditPhone && (
+                              <button
+                                type="button"
+                                onClick={() => openPhoneEditor(contact)}
+                                className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 transition-colors"
+                                title={`Agregar número de WhatsApp a ${contact.fullName}`}
+                              >
+                                <Phone size={12} />
+                                <span>Agregar número</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -604,6 +730,108 @@ export const ContactsDirectoryView: React.FC = () => {
                 <span>Abrir WhatsApp Ahora</span>
                 <ExternalLink size={13} />
               </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Modal para agregar o corregir el número de WhatsApp */}
+      {phoneEditorContact && (
+        <div
+          onClick={() => !savingPhone && setPhoneEditorContact(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <PersonAvatar
+                  name={phoneEditorContact.fullName}
+                  dni={phoneEditorContact.photoIdentifier}
+                  size="sm"
+                  clickable={false}
+                />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {phoneEditorContact.hasPhone ? 'Corregir número' : 'Agregar número'} de WhatsApp
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {phoneEditorContact.fullName} • {phoneEditorContact.roleLabel}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => !savingPhone && setPhoneEditorContact(null)}
+                className="rounded-lg p-1 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                disabled={savingPhone}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Celular (Perú)
+              </label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                autoFocus
+                value={phoneDraft}
+                onChange={(e) => setPhoneDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSavePhone();
+                }}
+                placeholder="Ej. 987654321"
+                disabled={savingPhone}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-emerald-500 focus:outline-none"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                9 dígitos que empiecen con 9 (o 51 + 9 dígitos). Deja el campo vacío para
+                inhabilitar el contacto en WhatsApp.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  handleSavePhone('');
+                }}
+                disabled={savingPhone || !phoneEditorContact.hasPhone}
+                className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Quitar número
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPhoneEditorContact(null)}
+                  disabled={savingPhone}
+                  className="rounded-xl px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSavePhone()}
+                  disabled={savingPhone}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white px-4 py-2 text-xs font-bold transition-all shadow-md"
+                >
+                  {savingPhone ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <Check size={15} />
+                  )}
+                  <span>Guardar</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

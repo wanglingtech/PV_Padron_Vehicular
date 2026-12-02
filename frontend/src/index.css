@@ -300,3 +300,38 @@ html.dark .swal2-timer-progress-bar {
 
 
 
+/* ---------------------------------------------------------------------------
+   Accesibilidad táctil (móvil y tablet)
+   ---------------------------------------------------------------------------
+   En pantallas táctiles se garantiza un objetivo mínimo de 44 px (WCAG 2.5.5),
+   se evita el zoom automático de iOS en los campos y se retira el resaltado
+   azul del toque. No cambia nada en escritorio con ratón. */
+@media (pointer: coarse) {
+  button:not(.no-touch-target),
+  [role='button']:not(.no-touch-target),
+  a[href]:not(.no-touch-target) {
+    min-height: 44px;
+  }
+
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Respeta la preferencia del sistema de reducir movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

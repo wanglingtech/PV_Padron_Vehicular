@@ -1,14 +1,11 @@
 /**
  * Espejo local en SQLite para la app de escritorio (Tauri).
  *
- * El plugin `@tauri-apps/plugin-sql` es opcional: en el navegador estas
- * funciones devuelven `null` y la app sigue usando el repositorio web. Se
- * importa de forma dinámica para no añadir la dependencia al build web.
+ * El plugin `@tauri-apps/plugin-sql` se importa de forma dinámica: la build web
+ * lo separa en un chunk y solo se descarga si la app corre dentro de Tauri.
  *
- * Requisitos para activarlo en escritorio (ver docs/markdown/FASE-2-OFFLINE.md):
- *   npm install @tauri-apps/plugin-sql
- *   cargo add tauri-plugin-sql --features sqlite
- *   registrar `tauri_plugin_sql::Builder::default().add_migrations(...)` en src-tauri
+ * Registro en `src-tauri/src/lib.rs` y permiso `sql:default` en
+ * `src-tauri/capabilities/default.json` (ver docs/markdown/FASE-2-OFFLINE.md).
  */
 
 import { SQLITE_MIRROR_DDL, SQLITE_MIRROR_VERSION } from './sqlite-schema.ts';
@@ -25,11 +22,7 @@ export async function openSqliteMirror(): Promise<any | null> {
   if (!isSqliteAvailable()) return null;
   if (conexion) return conexion;
 
-  // Especificador en variable + @vite-ignore: el paquete es opcional y no
-  // debe romper el build web cuando no está instalado.
-  const paquete = '@tauri-apps/plugin-sql';
-  const modulo: any = await import(/* @vite-ignore */ paquete);
-  const Database = modulo.default;
+  const { default: Database } = await import('@tauri-apps/plugin-sql');
 
   conexion = await Database.load('sqlite:padron-vehicular.db');
   await applySqliteSchema();

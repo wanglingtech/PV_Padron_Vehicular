@@ -40,8 +40,9 @@ export interface VehicleFullInput {
   importRawData?: string;
   importNotes?: string | null;
 
-  // Propietarios (soporta múltiples)
-  owners: VehicleOwnerInput[];
+  // Propietarios (soporta múltiples). Opcional: una actualización parcial
+  // (por ejemplo una constatación sin propietario) no debe tocar los actuales.
+  owners?: VehicleOwnerInput[];
 
   // Conductor
   driver?: {
@@ -367,6 +368,7 @@ export async function getVehicleById(id: number) {
       brand: v.brand,
       modelYear: v.modelYear,
       engineNumber: v.engineNumber,
+      routeId: v.routeId,
       status: (v.status || 'ACTIVO') as 'ACTIVO' | 'INACTIVO' | 'RETIRADO',
       withdrawalDate: v.withdrawalDate,
       withdrawalReason: v.withdrawalReason,
@@ -730,10 +732,11 @@ export async function updateVehicle(
       auditEntries.push({ fieldName: 'Placa', oldValue: current.plate, newValue: plate });
     }
 
-    // Una reimportación sin marca ni año (por ejemplo la nómina en PDF) no debe
-    // borrar los datos que ya se cargaron desde el Excel.
+    // Una reimportación sin marca, año ni motor (por ejemplo la nómina en PDF
+    // o la constatación) no debe borrar los datos ya cargados desde el Excel.
     const brandFinal = data.brand?.trim() || current.brand;
     const modelYearFinal = Number(data.modelYear) || current.modelYear;
+    const engineNumberFinal = data.engineNumber?.trim() || current.engineNumber;
 
     if (current.brand !== brandFinal) {
       auditEntries.push({
@@ -824,7 +827,7 @@ export async function updateVehicle(
         plate: plate,
         brand: brandFinal,
         modelYear: modelYearFinal,
-        engineNumber: data.engineNumber?.trim() || null,
+        engineNumber: engineNumberFinal || null,
         driverId,
         requiresReview: Boolean(data.requiresReview),
         reviewNotes: data.reviewNotes?.trim() || null,

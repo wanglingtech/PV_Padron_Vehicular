@@ -18,13 +18,13 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2.13.0", features = [] }
 tauri-plugin-log = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
 
-# Se incorporarán al implementar la base local:
-#   tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+# Pendientes para la captura en campo (Fase 4):
 #   tauri-plugin-fs = "2"
 #   tauri-plugin-notification = "2"
 

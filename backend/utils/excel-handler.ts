@@ -42,13 +42,16 @@ const HEADER_SYNONYMS: Record<string, string[]> = {
 
   // Conductor
   driverFullName: ['apellidos y nombres del conductor', 'apellidos y nombres conductor', 'nombres y apellidos del conductor', 'nombre conductor', 'conductor', 'chofer', 'nom conductor'],
+  // Planillas de constatación que separan nombres y apellidos en dos columnas.
+  driverFirstName: ['nombres del conductor', 'nombre del conductor', 'nombres'],
+  driverLastName: ['apellidos del conductor', 'apellido del conductor', 'apellidos'],
   driverDni: ['dni conductor', 'dni chofer', 'd.n.i conductor', 'doc conductor', 'dni_conductor'],
   driverPhone: ['celular conductor', 'cel. conductor', 'telefono conductor'],
   driverAddress: ['domicilio conductor', 'direccion conductor', 'dir conductor'],
 
   // Seguro (AFOCAT / SOAT)
   insuranceEntity: ['afocat / soat', 'entidad afocat/soat', 'entidad prestadora', 'entidad aseguradora', 'entidad seguro', 'empresa seguro', 'tipo seguro', 'entidad', 'afocat', 'soat', 'seguro'],
-  insurancePolicy: ['numero de afocat', 'n° de afocat', 'n° afocat/soat', 'n° afocat soat', 'numero afocat soat', 'número afocat soat', 'numero de afocat/soat', 'n° poliza', 'poliza', 'póliza', 'nro poliza', 'cert seguro', 'certificado afocat soat'],
+  insurancePolicy: ['numero afocat', 'numero del afocat', 'n° afocat', 'numero de afocat', 'n° de afocat', 'n° afocat/soat', 'n° afocat soat', 'numero afocat soat', 'número afocat soat', 'numero de afocat/soat', 'n° poliza', 'poliza', 'póliza', 'nro poliza', 'cert seguro', 'certificado afocat soat'],
   insuranceIssueDate: ['emisión afocat/soat', 'emision afocat/soat', 'f. emision seguro', 'emision seguro', 'fecha emision soat'],
   insuranceExpirationDate: ['vencimiento afocat/soat', 'vcto afocat/soat', 'vencimiento seguro', 'f. vencimiento seguro', 'fecha caducidad soat', 'vence seguro', 'vence afocat'],
 
@@ -77,6 +80,8 @@ function cleanHeader(rawHeader: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    // "Nº" y "N°" son el mismo encabezado; se unifican antes de comparar.
+    .replace(/[º°]/g, 'o')
     .replace(/[_\-\/\.\,]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -96,10 +101,17 @@ export function parseDateFlexible(val: any): { parsed?: string; raw: string; isV
     return { raw: '', isValid: true };
   }
 
-  const rawStr = String(val).trim();
+  // Algunas planillas traen la fecha con espacios dentro ("1 6/09/2025").
+  const rawStr = String(val)
+    .trim()
+    .replace(/(\d)\s+(\d)/g, '$1$2')
+    .replace(/\s*([\/\-])\s*/g, '$1');
+
+  // Algunas celdas llegan como fecha ISO completa ("2023-02-03T00:00:00.000Z").
+  const soloFecha = rawStr.replace(/T.*$/, '');
 
   // 1. Número serial de Excel (ej: 44927)
-  if (typeof val === 'number' || (/^\d{5}$/.test(rawStr) && Number(rawStr) > 20000 && Number(rawStr) < 70000)) {
+  if (typeof val === 'number' || (/^\d{5}$/.test(soloFecha) && Number(soloFecha) > 20000 && Number(soloFecha) < 70000)) {
     const num = Number(val);
     const date = new Date(Math.round((num - 25569) * 86400 * 1000));
     if (!isNaN(date.getTime())) {
@@ -111,7 +123,7 @@ export function parseDateFlexible(val: any): { parsed?: string; raw: string; isV
   }
 
   // 2. Formato DD/MM/YYYY o DD-MM-YYYY
-  const dmyMatch = rawStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  const dmyMatch = soloFecha.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
   if (dmyMatch) {
     let year = Number(dmyMatch[3]);
     if (year < 100) year += 2000;
@@ -129,7 +141,7 @@ export function parseDateFlexible(val: any): { parsed?: string; raw: string; isV
   }
 
   // 3. Formato YYYY-MM-DD
-  const ymdMatch = rawStr.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  const ymdMatch = soloFecha.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
   if (ymdMatch) {
     const year = Number(ymdMatch[1]);
     const month = Number(ymdMatch[2]);
@@ -250,6 +262,18 @@ function buildHeaderMapping(headerCells: HeaderCell[]): Record<string, number> {
         columna !== mapping[ownerKey] && cleanHeader(headerCells[columna]?.band ?? '').includes('conductor')
     );
     if (columnaConductor !== undefined) mapping[driverKey] = columnaConductor;
+  }
+
+  // Cuando la hoja sólo consigna al conductor (planillas de constatación), su
+  // DNI no debe guardarse como DNI del propietario.
+  const esColumnaDelConductor = (columna: number): boolean => {
+    const banda = cleanHeader(headerCells[columna]?.band ?? '');
+    return banda.includes('conductor') && !banda.includes('propietario');
+  };
+
+  if (mapping.ownerDni !== undefined && esColumnaDelConductor(mapping.ownerDni)) {
+    mapping.driverDni = mapping.ownerDni;
+    delete mapping.ownerDni;
   }
 
   // Las fechas genéricas ("EMISIÓN", "VENCIMIENTO") se repiten para seguro,
@@ -452,6 +476,14 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
   const isPadronValue = (valor: string) =>
     PADRON_REGEX.test(valor) && Number(valor) >= 1 && Number(valor) <= 2000;
 
+  const normalizarPlaca = (valor: unknown): string =>
+    String(valor ?? '')
+      .replace(/\s+/g, '')
+      .toUpperCase();
+
+  const esFilaConPlaca = (cells: string[]): boolean =>
+    cells.some((celda) => PLATE_REGEX.test(normalizarPlaca(celda)));
+
   let dataStartRowIndex = -1;
   let padronColumnHint = -1;
 
@@ -459,19 +491,18 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     const cells = (sheetArray[r] || []).map((c) => String(c ?? '').trim().toUpperCase());
     if (cells.filter(Boolean).length < 3) continue;
 
-    const plateColumn = cells.findIndex((c) => PLATE_REGEX.test(c));
-    if (plateColumn === -1) continue;
-
-    const padronColumn = cells.findIndex((c, i) => i !== plateColumn && isPadronValue(c));
-    if (padronColumn === -1) continue;
+    // Basta con que la fila tenga una placa: el N.º de padrón puede ser
+    // numérico (padrón oficial) o alfanumérico ("PAD-900", "XLSX-001").
+    if (!esFilaConPlaca(cells)) continue;
 
     // La fila siguiente debe repetir el formato de placa: así se descartan
-    // títulos que casualmente mezclan un número con un texto tipo placa.
+    // títulos que casualmente mezclan números con texto tipo placa.
     const nextCells = (sheetArray[r + 1] || []).map((c) => String(c ?? '').trim().toUpperCase());
-    if (nextCells.some((c) => c !== '') && !PLATE_REGEX.test(nextCells[plateColumn] || '')) continue;
+    if (nextCells.some((c) => c !== '') && !esFilaConPlaca(nextCells)) continue;
 
     dataStartRowIndex = r;
-    padronColumnHint = padronColumn;
+    // Pista para el respaldo: primera columna numérica de padrón válida.
+    padronColumnHint = cells.findIndex((c) => isPadronValue(c));
     break;
   }
 
@@ -496,7 +527,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
   // ("LICENCIA DE CONDUCIR CATEGORIA : B II C") en vez de en una columna.
   let categoriaLicenciaPorDefecto = '';
   for (const cell of headerCells) {
-    const categoria = cell.band.match(/categoria\s*:?\s*([ABC](?:\s*(?:-\s*)?(?:I{1,3}|IV|V))?\s*[ABC]?)/i);
+    const categoria = cell.band.match(/categor[ií]a\s*:?\s*([ABC](?:\s*(?:-\s*)?(?:I{1,3}|IV|V))?\s*[ABC]?)/i);
     if (categoria) {
       categoriaLicenciaPorDefecto = categoria[1].replace(/\s+/g, ' ').trim().toUpperCase();
       break;
@@ -528,7 +559,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     let bestColumn = -1;
     let bestScore = 0;
     for (let c = 0; c < columnCount; c++) {
-      const score = valuesOfColumn(c).filter((valor) => PLATE_REGEX.test(valor)).length;
+      const score = valuesOfColumn(c).filter((valor) => PLATE_REGEX.test(normalizarPlaca(valor))).length;
       if (score > bestScore) {
         bestScore = score;
         bestColumn = c;
@@ -577,7 +608,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
 
     const getVal = (canonicalKey: string): string => {
       const valor = getRaw(canonicalKey);
-      return valor === null || valor === undefined ? '' : String(valor).trim();
+      return valor === null || valor === undefined ? '' : String(valor).replace(/\s+/g, ' ').trim();
     };
 
     // Datos crudos de la fila para trazabilidad de la importación.
@@ -605,13 +636,20 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     const owner2Phone = getVal('owner2Phone');
 
     // Conductor
-    const driverFullName = getVal('driverFullName');
+    let driverFullName = getVal('driverFullName');
+    if (!driverFullName) {
+      // Planillas con columnas separadas de nombres y apellidos.
+      driverFullName = [getVal('driverFirstName'), getVal('driverLastName')]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+    }
     const driverDni = normalizarDni(getVal('driverDni'));
     const driverPhone = getVal('driverPhone');
     const driverAddress = getVal('driverAddress');
 
     // Documentación con evaluación flexible de fechas
-    const insuranceEntity = getVal('insuranceEntity');
+    const insuranceEntity = getVal('insuranceEntity').replace(/\bAFO\s+CAT\b/gi, 'AFOCAT');
     const insurancePolicy = getVal('insurancePolicy');
     const insIssue = parseDateFlexible(getRaw('insuranceIssueDate'));
     const insExp = parseDateFlexible(getRaw('insuranceExpirationDate'));
@@ -625,7 +663,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     const courseIssue = parseDateFlexible(getRaw('courseIssueDate'));
     const courseExp = parseDateFlexible(getRaw('courseExpirationDate'));
 
-    const licenseNumber = getVal('licenseNumber');
+    const licenseNumber = getVal('licenseNumber').replace(/\s+/g, '');
     const licenseOrigin = getVal('licenseOrigin');
     const licenseCategory = getVal('licenseCategory') || categoriaLicenciaPorDefecto;
     const licIssue = parseDateFlexible(getRaw('licenseIssueDate'));
@@ -657,10 +695,18 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     }
 
     if (!ownerFullName) {
+      const hayDatosDelConductor =
+        headerMap.driverFullName !== undefined || headerMap.driverDni !== undefined;
+      const sinDatosPropietario =
+        hayDatosDelConductor &&
+        headerMap.ownerFullName === undefined &&
+        headerMap.ownerDni === undefined;
       issues.push({
         field: 'ownerFullName',
-        message: 'Nombre del propietario no indicado.',
-        severity: 'warning',
+        message: sinDatosPropietario
+          ? 'La planilla sólo consigna al conductor; el propietario se completa al importar el padrón o al editar la unidad.'
+          : 'Nombre del propietario no indicado.',
+        severity: sinDatosPropietario ? 'info' : 'warning',
       });
     }
 
@@ -837,8 +883,17 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
       brand,
       modelYear,
       engineNumber: engineNumber || undefined,
-      ownerFullName: ownerFullName || 'Propietario No Indicado',
-      ownerDni: ownerDni || '00000000',
+      ownerFullName,
+      ownerDni,
+      hasOwnerData: Boolean(
+        ownerFullName ||
+          ownerDni ||
+          ownerPhone ||
+          ownerAddress ||
+          owner2FullName ||
+          owner2Dni ||
+          owner2Phone
+      ),
       ownerPhone: ownerPhone || undefined,
       ownerAddress: ownerAddress || undefined,
       owner2FullName: owner2FullName || undefined,
@@ -922,9 +977,17 @@ export async function executeImportBatch(
       ? `Importación (${batchId}): ${row.issues.map((i) => i.message).join(' | ')}`
       : undefined;
 
-    // Construir lista de propietarios
-    const ownersList = [];
-    if (row.ownerFullName) {
+    // Construir lista de propietarios. Las planillas de constatación sólo
+    // consignan al conductor: en ese caso no se envía lista para no borrar a
+    // los propietarios que ya existen (la actualización es no destructiva).
+    const ownersList: Array<{
+      fullName: string;
+      dni: string;
+      phone?: string;
+      address?: string;
+      isPrimary: boolean;
+    }> = [];
+    if (row.hasOwnerData !== false && row.ownerFullName) {
       ownersList.push({
         fullName: row.ownerFullName.trim(),
         dni: row.ownerDni?.trim() || '00000000',
@@ -933,7 +996,7 @@ export async function executeImportBatch(
         isPrimary: true,
       });
     }
-    if (row.owner2FullName) {
+    if (row.hasOwnerData !== false && row.owner2FullName) {
       ownersList.push({
         fullName: row.owner2FullName.trim(),
         dni: row.owner2Dni?.trim() || '00000000',
@@ -954,7 +1017,7 @@ export async function executeImportBatch(
       importBatchId: batchId,
       importNotes: row.issues.map((i) => i.message).join('; ') || null,
       importRawData: JSON.stringify(row.rawData),
-      owners: ownersList,
+      owners: ownersList.length > 0 ? ownersList : undefined,
       driver:
         row.driverDni && row.driverFullName
           ? {
@@ -1075,6 +1138,7 @@ export async function generateExcelExport(vehiclesList: any[]): Promise<Buffer> 
 
     // Licencia
     'N° Licencia B-II-C': v.driverLicense?.licenseNumber || '',
+    'Categoría Licencia': v.driverLicense?.category || '',
     'Procedencia Licencia': v.driverLicense?.originAuthority || '',
     'Emisión Licencia': v.driverLicense?.issueDate || '',
     'Vencimiento Licencia': v.driverLicense?.expirationDate || '',

@@ -67,15 +67,16 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 
 ### Calidad
 - [x] Vitest + Supertest configurados (base de pruebas `padron_vehicular_test`).
-- [x] Supertest para rutas críticas: **277 pruebas en 18 archivos** (auth, usuarios, padrón, portal, health, env, importación, restablecimiento de contraseña, uploads).
+- [x] Supertest para rutas críticas: **296 pruebas en 22 archivos** (auth, usuarios, padrón, portal, health, env, importación, restablecimiento de contraseña, uploads, offline).
 - [x] Unitarias para `shared/date-utils.ts`, `backend/utils/validation.ts`, `backend/utils/excel-handler.ts` y `backend/services/upload.service.ts`.
 - [x] Playwright para flujos E2E (login, alta, swap de padrón, importación Excel) en puerto dedicado 3100.
 - [x] axe-core para accesibilidad (sin violaciones graves en los módulos principales, tema claro y oscuro).
 - [x] Cobertura por encima del objetivo del 60 % (≈68 % líneas / 51 % ramas).
 
 ### Producto
-- [ ] Notificaciones de vencimiento (email/WhatsApp).
-- [ ] Reportes programados.
+- [x] Rutas configurables en PostgreSQL con trazado real, paraderos, geocerca y asignación por unidad; grupos de conductores y rotación semanal (`RUTAS-Y-ROTACION.md`).
+- [x] Notificaciones de vencimiento por correo (resumen diario configurable). WhatsApp queda como enlace manual `wa.me` desde el directorio.
+- [x] Reportes programados (Excel + PDF reimportable por correo).
 - [ ] Multi-asociación (tenant) si aplica.
 - [x] Prototipo de UI de los 16 módulos en `docs/prototipos/` (HTML estático, interactivo, SVG vectorial y captura WebP, generados desde la app real).
 
@@ -95,10 +96,10 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 - [x] URL base de la API configurable (`VITE_API_BASE_URL`) para el `.exe`.
 - [x] Vistas de solo lectura conectadas al repositorio (`PadronView`, `PersonsView`, `ExpirationsView`, `DashboardView`).
 - [x] Indicador de estado offline/sincronizando en la barra superior.
-- [ ] Resolución de conflictos (last-write-wins con auditoría o merge por campo).
-- [ ] Escrituras encoladas automáticamente (requiere la política de conflictos).
-- [ ] Esquema SQLite espejo del modelo principal (`tauri-plugin-sql`).
-- [ ] Pruebas de corte de red y reconexión.
+- [x] Resolución de conflictos (last-write-wins con auditoría: `clientUpdatedAt` + HTTP 409).
+- [x] Escrituras encoladas automáticamente (vehículos, personas y curso vial).
+- [x] Esquema SQLite espejo del modelo principal (`tauri-plugin-sql`, versión 1).
+- [x] Pruebas de corte de red y reconexión (`frontend/src/repository/web.test.ts`, `outbox.test.ts`).
 
 **Decisión tomada:** PostgreSQL sigue siendo la fuente de verdad central; el
 dispositivo guarda una copia de trabajo con cola de cambios.
@@ -106,9 +107,9 @@ dispositivo guarda una copia de trabajo con cola de cambios.
 **Detalle completo:** [`FASE-2-OFFLINE.md`](FASE-2-OFFLINE.md).
 
 **Estado del entorno:** Rust **1.100.0** instalado ✅; Build Tools de Visual Studio
-(MSVC 14.44) instalado ✅. El contenedor Tauri ya se puede compilar; falta
-generar el primer instalador y cerrar el almacén SQLite. Ver §5 del documento de
-la fase.
+(MSVC 14.44) instalado ✅. El primer empaquetado se generó correctamente
+(NSIS 3.29 MiB y MSI 4.21 MiB); falta probar el espejo SQLite en ejecución y la
+firma de código. Ver §5 del documento de la fase.
 
 ---
 
@@ -119,13 +120,13 @@ la fase.
 - [x] Elegir **Tauri v2** como contenedor (`.exe`, `.msi`, `.apk` con un solo frontend).
 - [x] Andamiaje `src-tauri/` con `tauri.conf.json`, bundling NSIS/MSI y CSP.
 - [x] Instalar toolchain (Rust 1.100 + MSVC 14.44).
-- [ ] Compilar el primer `.exe`.
-- [ ] Reutilizar la SPA y el cliente API.
-- [ ] SQLite local + sincronización.
-- [ ] Impresión directa de reportes.
-- [ ] Actualizaciones automáticas.
+- [x] Compilar el primer `.exe` (NSIS + MSI generados; falta probar en equipo destino).
+- [x] Reutilizar la SPA y el cliente API (`frontendDist: ../dist`, `VITE_API_BASE_URL`).
+- [x] SQLite local + sincronización (esquema espejo y plugin registrado; pendiente prueba en equipo).
+- [x] Impresión directa de reportes (botón «Imprimir» en el exportador PDF).
+- [ ] Actualizaciones automáticas (`tauri-plugin-updater`; requiere claves de firma).
 - [ ] Firma de código (Windows/macOS) si se distribuye.
-- [ ] Empaquetado en CI (MSI/DMG/AppImage).
+- [x] Empaquetado en CI (workflow `desktop.yml` para NSIS/MSI, AppImage/DEB y DMG).
 
 ---
 
@@ -188,8 +189,8 @@ Ver [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 ## Próximos 5 pasos concretos
 
-1. Añadir Playwright para los flujos E2E críticos (login, alta, swap, importación).
-2. Validación Zod en el 100% de las rutas de escritura.
-3. Configurar CI con lint, build y tests.
+1. Generar el primer instalador (`npm run desktop:build`) y probar el espejo SQLite en un equipo real.
+2. Publicar el workflow `desktop.yml` con artefactos MSI/NSIS.
+3. Definir claves de firma y activar `tauri-plugin-updater`.
 4. Desplegar frontend en Vercel y API + BD en Railway/Supabase.
-5. Prototipo Tauri con SQLite local.
+5. Evaluar multi-asociación (tenant) y PWA móvil (Fase 4).

@@ -29,6 +29,7 @@ export type NavigationTab =
   | 'portal-inicio'
   | 'dashboard'
   | 'padron'
+  | 'rutas'
   | 'personas'
   | 'nuevo'
   | 'curso-vial'

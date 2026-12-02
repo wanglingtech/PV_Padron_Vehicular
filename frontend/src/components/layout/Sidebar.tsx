@@ -26,6 +26,7 @@ import {
   SlidersHorizontal,
   Database,
   MessageCircle,
+  Route,
 } from 'lucide-react';
 import { useAuth, NavigationTab } from '../../context/AuthContext.tsx';
 import { getStoredCompanyBrand, defaultCompanyBrand, setStoredCompanyBrand } from '../../utils/pdf-export.ts';
@@ -140,6 +141,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: 'padron',
           label: 'Padrón Vehicular',
           icon: Car,
+        },
+        {
+          id: 'rutas',
+          label: 'Rutas & Rotación',
+          icon: Route,
         },
         {
           id: 'nuevo',

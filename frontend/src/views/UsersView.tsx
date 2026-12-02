@@ -34,6 +34,7 @@ import {
   EyeOff,
   Database,
   MessageCircle,
+  Route,
 } from 'lucide-react';
 import {
   useAuth,
@@ -55,6 +56,7 @@ const MODULE_ICONS: Record<SystemModuleId, React.ComponentType<{ size?: number; 
   'portal-inicio': Sparkles,
   dashboard: LayoutDashboard,
   padron: Car,
+  rutas: Route,
   nuevo: Plus,
   personas: UserCheck,
   'curso-vial': GraduationCap,
@@ -257,6 +259,7 @@ export const UsersView: React.FC = () => {
       'portal-inicio': 'read',
       dashboard: 'read',
       padron: 'read',
+      rutas: 'read',
       nuevo: 'none',
       personas: 'read',
       'curso-vial': 'read',

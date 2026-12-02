@@ -1,5 +1,15 @@
 import { relations } from 'drizzle-orm';
-import { boolean, integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  doublePrecision,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 
 // 1. Roles y Permisos del Sistema (RBAC)
 export const systemRoles = pgTable('system_roles', {
@@ -22,6 +32,7 @@ export const users = pgTable('users', {
   password: text('password').default('123456'),
   role: text('role').notNull().default('operator'),
   assignedPadron: text('assigned_padron'),
+  phone: text('phone'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -40,6 +51,84 @@ export const persons = pgTable('persons', {
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 
+// 2.1 Rutas oficiales de la asociación (configurables desde la interfaz)
+export const routes = pgTable('routes', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  shortName: text('short_name').notNull(),
+  sector: text('sector').notNull().default(''),
+  color: text('color').notNull().default('#2563eb'),
+  badgeBg: text('badge_bg').notNull().default(''),
+  resolution: text('resolution').notNull().default(''),
+  description: text('description').notNull().default(''),
+  distanceKm: doublePrecision('distance_km').notNull().default(0),
+  avgDurationMinutes: integer('avg_duration_minutes').notNull().default(0),
+  frequencyMinutes: text('frequency_minutes').notNull().default(''),
+  schedule: text('schedule').notNull().default(''),
+  quotaUnits: integer('quota_units').notNull().default(0),
+  coordinates: jsonb('coordinates').$type<[number, number][]>().notNull().default([]),
+  geofence: jsonb('geofence').$type<[number, number][]>().notNull().default([]),
+  stops: jsonb('stops').$type<Record<string, unknown>[]>().notNull().default([]),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// 2.2 Grupos de conductores que rotan entre rutas
+export const routeGroups = pgTable('route_groups', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(),
+  color: text('color').notNull().default('#0ea5e9'),
+  notes: text('notes'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const routeGroupMembers = pgTable(
+  'route_group_members',
+  {
+    id: serial('id').primaryKey(),
+    groupId: integer('group_id')
+      .notNull()
+      .references(() => routeGroups.id, { onDelete: 'cascade' }),
+    personId: integer('person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'cascade' }),
+    isLeader: boolean('is_leader').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [uniqueIndex('route_group_member_unique').on(table.groupId, table.personId)]
+);
+
+// 2.3 Rotación semanal: qué grupo cubre qué ruta
+export const routeRotations = pgTable(
+  'route_rotations',
+  {
+    id: serial('id').primaryKey(),
+    routeId: integer('route_id')
+      .notNull()
+      .references(() => routes.id, { onDelete: 'cascade' }),
+    groupId: integer('group_id')
+      .notNull()
+      .references(() => routeGroups.id, { onDelete: 'cascade' }),
+    /** Lunes de la semana asignada (YYYY-MM-DD). */
+    weekStart: text('week_start').notNull(),
+    /** 0 = domingo … 6 = sábado. */
+    weekdays: jsonb('weekdays').$type<number[]>().notNull().default([1, 2, 3, 4, 5, 6, 0]),
+    startTime: text('start_time').notNull().default('06:00'),
+    endTime: text('end_time').notNull().default('22:00'),
+    requiredConductors: integer('required_conductors').notNull().default(0),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('route_rotation_unique').on(table.routeId, table.groupId, table.weekStart),
+  ]
+);
+
 // 3. Vehículos del Padrón
 export const vehicles = pgTable('vehicles', {
   id: serial('id').primaryKey(),
@@ -49,6 +138,7 @@ export const vehicles = pgTable('vehicles', {
   modelYear: integer('model_year').notNull(),
   engineNumber: text('engine_number'),
   driverId: integer('driver_id').references(() => persons.id, { onDelete: 'set null' }),
+  routeId: integer('route_id').references(() => routes.id, { onDelete: 'set null' }),
   status: text('status').notNull().default('ACTIVO'), // 'ACTIVO' | 'INACTIVO' | 'RETIRADO'
   withdrawalDate: text('withdrawal_date'),
   withdrawalReason: text('withdrawal_reason'),
@@ -231,6 +321,10 @@ export const vehiclesRelations = relations(vehicles, ({ one, many }) => ({
     fields: [vehicles.driverId],
     references: [persons.id],
   }),
+  route: one(routes, {
+    fields: [vehicles.routeId],
+    references: [routes.id],
+  }),
   owners: many(vehicleOwners),
   driverHistory: many(vehicleDrivers),
   padronHistory: many(vehiclePadronHistory),
@@ -238,6 +332,38 @@ export const vehiclesRelations = relations(vehicles, ({ one, many }) => ({
   technicalInspections: many(technicalInspections),
   roadSafetyCourses: many(roadSafetyCourses),
   driverLicenses: many(driverLicenses),
+}));
+
+export const routesRelations = relations(routes, ({ many }) => ({
+  vehicles: many(vehicles),
+  rotations: many(routeRotations),
+}));
+
+export const routeGroupsRelations = relations(routeGroups, ({ many }) => ({
+  members: many(routeGroupMembers),
+  rotations: many(routeRotations),
+}));
+
+export const routeGroupMembersRelations = relations(routeGroupMembers, ({ one }) => ({
+  group: one(routeGroups, {
+    fields: [routeGroupMembers.groupId],
+    references: [routeGroups.id],
+  }),
+  person: one(persons, {
+    fields: [routeGroupMembers.personId],
+    references: [persons.id],
+  }),
+}));
+
+export const routeRotationsRelations = relations(routeRotations, ({ one }) => ({
+  route: one(routes, {
+    fields: [routeRotations.routeId],
+    references: [routes.id],
+  }),
+  group: one(routeGroups, {
+    fields: [routeRotations.groupId],
+    references: [routeGroups.id],
+  }),
 }));
 
 export const vehicleOwnersRelations = relations(vehicleOwners, ({ one }) => ({

@@ -5,18 +5,10 @@
  * filtros por rol, búsqueda y paginación.
  */
 
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
-import { users } from '../db/schema.ts';
+import { auditLogs, persons, users } from '../db/schema.ts';
 import { getPersonsList } from '../db/vehicles.ts';
-
-/** Teléfonos por defecto para las cuentas del sistema. */
-const DEFAULT_USER_PHONES: Record<string, string> = {
-  'admin@transporte.pe': '987452103',
-  'operador@transporte.pe': '976314852',
-  'manuel.quispe@transporte.pe': '951753852',
-  'tesorero@transporte.pe': '963258741',
-  'fiscalizador@transporte.pe': '954128763',
-};
 
 export interface ContactSummary {
   id: string;
@@ -24,6 +16,8 @@ export interface ContactSummary {
   sourceId: number;
   fullName: string;
   phone: string;
+  /** `false` cuando no hay un celular válido para WhatsApp. */
+  hasPhone: boolean;
   role: string;
   roleLabel: string;
   badgeColor: string;
@@ -72,9 +66,20 @@ function describePersonRole(person: {
   return { role: 'asociado', roleLabel: 'Asociado', badgeColor: 'slate' };
 }
 
-/** Teléfono determinista de respaldo cuando no hay dato real. */
-function fallbackPhone(seed: number, prefix = '98'): string {
-  return `${prefix}${Math.abs(seed % 9000000) + 1000000}`;
+/**
+ * Un número es contactable por WhatsApp cuando tiene 9 dígitos (celular Perú)
+ * o 11 empezando por 51. No se inventan números: sin dato, el contacto queda
+ * marcado como `hasPhone: false` y la interfaz deshabilita el envío.
+ */
+export function isValidWhatsAppPhone(phone?: string | null): boolean {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length === 9 || (digits.length === 11 && digits.startsWith('51'));
+}
+
+/** Normaliza el teléfono que se guarda: vacío se convierte en `null`. */
+function cleanPhone(phone?: string | null): string | null {
+  const value = String(phone || '').trim();
+  return value === '' ? null : value;
 }
 
 /**
@@ -116,9 +121,9 @@ export async function listContacts(options: {
     );
 
     const phone =
-      matchedPerson?.phone ||
-      DEFAULT_USER_PHONES[u.email.toLowerCase()] ||
-      fallbackPhone(u.id * 179 + 31);
+      (matchedPerson?.phone && matchedPerson.phone.trim()) ||
+      (u.phone && u.phone.trim()) ||
+      '';
 
     contactsMap.set(`user-${u.id}`, {
       id: `user-${u.id}`,
@@ -126,6 +131,7 @@ export async function listContacts(options: {
       sourceId: u.id,
       fullName: u.name,
       phone,
+      hasPhone: isValidWhatsAppPhone(phone),
       role: u.role,
       roleLabel,
       badgeColor,
@@ -142,9 +148,7 @@ export async function listContacts(options: {
     const { role, roleLabel, badgeColor } = describePersonRole(p);
 
     const phone =
-      p.phone && p.phone.trim().length >= 6
-        ? p.phone.trim()
-        : fallbackPhone(p.id * 313 + 57, '97');
+      p.phone && p.phone.trim().length >= 6 ? p.phone.trim() : '';
 
     const existingKey = Array.from(contactsMap.keys()).find(
       (k) => contactsMap.get(k)?.fullName.toLowerCase() === p.fullName.toLowerCase()
@@ -152,7 +156,9 @@ export async function listContacts(options: {
 
     if (existingKey) {
       const prev = contactsMap.get(existingKey)!;
-      prev.phone = p.phone || prev.phone;
+      const mergedPhone = (p.phone && p.phone.trim()) || prev.phone;
+      prev.phone = mergedPhone;
+      prev.hasPhone = isValidWhatsAppPhone(mergedPhone);
       prev.photoIdentifier = p.dni || prev.photoIdentifier;
     } else {
       contactsMap.set(`person-${p.id}`, {
@@ -161,6 +167,7 @@ export async function listContacts(options: {
         sourceId: p.id,
         fullName: p.fullName,
         phone,
+        hasPhone: isValidWhatsAppPhone(phone),
         role,
         roleLabel,
         badgeColor,
@@ -228,4 +235,74 @@ export async function listContacts(options: {
     totalPages,
     rolesSummary,
   };
+}
+
+/**
+ * Guarda o limpia el teléfono de un contacto del directorio.
+ *
+ * Acepta tanto cuentas del sistema (`user`) como personas del padrón
+ * (`person`). La validación del formato la hace Zod en la ruta; aquí solo se
+ * persiste el valor ya limpio.
+ */
+export async function updateContactPhone(options: {
+  sourceType: 'user' | 'person';
+  sourceId: number;
+  phone: string;
+  user: { email: string; name: string };
+}): Promise<{ phone: string; hasPhone: boolean }> {
+  const phone = cleanPhone(options.phone);
+
+  if (options.sourceType === 'user') {
+    const current = await db.query.users.findFirst({ where: eq(users.id, options.sourceId) });
+    if (!current) throw new Error(`La cuenta #${options.sourceId} no existe.`);
+
+    await db
+      .update(users)
+      .set({ phone })
+      .where(eq(users.id, options.sourceId));
+
+    // El directorio fusiona la cuenta con la persona homónima del padrón: se
+    // actualiza también esa ficha para que el cambio sea visible al instante.
+    const matchedPerson = await db.query.persons.findFirst({
+      where: sql`lower(${persons.fullName}) = lower(${current.name})`,
+    });
+    if (matchedPerson) {
+      await db
+        .update(persons)
+        .set({ phone, updatedAt: new Date() })
+        .where(eq(persons.id, matchedPerson.id));
+    }
+
+    await db.insert(auditLogs).values({
+      entity: 'USER',
+      entityId: String(options.sourceId),
+      action: 'UPDATE',
+      fieldName: 'Teléfono de contacto',
+      oldValue: current.phone || 'Sin número',
+      newValue: phone || 'Sin número',
+      userEmail: options.user.email,
+      userName: options.user.name,
+    });
+  } else {
+    const current = await db.query.persons.findFirst({ where: eq(persons.id, options.sourceId) });
+    if (!current) throw new Error(`La persona #${options.sourceId} no existe.`);
+
+    await db
+      .update(persons)
+      .set({ phone, updatedAt: new Date() })
+      .where(eq(persons.id, options.sourceId));
+
+    await db.insert(auditLogs).values({
+      entity: 'PERSON',
+      entityId: String(options.sourceId),
+      action: 'UPDATE',
+      fieldName: 'Teléfono de contacto',
+      oldValue: current.phone || 'Sin número',
+      newValue: phone || 'Sin número',
+      userEmail: options.user.email,
+      userName: options.user.name,
+    });
+  }
+
+  return { phone: phone || '', hasPhone: isValidWhatsAppPhone(phone) };
 }

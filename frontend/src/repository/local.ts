@@ -7,13 +7,9 @@
  * Estado actual (Fase 2):
  *  - **Lecturas**: red primero, caché como respaldo. Si no hay conexión, la
  *    última respuesta conocida sigue disponible.
- *  - **Escrituras**: requieren conexión. La cola (`outbox`) ya está
- *    implementada y expuesta en `sync`, pero todavía **no** se encola
- *    automáticamente: falta cerrar la política de conflictos (ver
- *    `docs/markdown/FASE-2-OFFLINE.md`).
- *
- * Cuando se decida la política, basta con cambiar los métodos de escritura
- * para que llamen a `enqueueOperation` en lugar de lanzar `RepositoryError`.
+ *  - **Escrituras**: las altas y ediciones de vehículos, personas y curso vial
+ *    se delegan al repositorio web, que encola la operación si falla la red
+ *    (last-write-wins con auditoría). El resto exige conexión.
  */
 
 import { api } from '../api/client.ts';
@@ -34,6 +30,7 @@ import type {
 } from './contracts.ts';
 import { RepositoryError, RepositoryErrorCode } from './types.ts';
 import { readWithFallback } from './offline/cache.ts';
+import { webRepository } from './web.ts';
 import {
   enqueueOperation,
   flushOutbox,
@@ -83,13 +80,12 @@ const vehicleRepository: VehicleRepository = {
   },
 
   create: async (input) => {
-    if (isOffline()) requireConnection('registrar un vehículo');
-    return api.createVehicle(input);
+    // Delegado: si la red falla, el repositorio web deja la operación en cola.
+    return webRepository.vehicles.create(input);
   },
 
   update: async (id, input) => {
-    if (isOffline()) requireConnection('actualizar el vehículo');
-    return api.updateVehicle(id, input);
+    return webRepository.vehicles.update(id, input);
   },
 
   remove: async (id, confirmed = false) => {
@@ -150,13 +146,11 @@ const personRepository: PersonRepository = {
   },
 
   create: async (input) => {
-    if (isOffline()) requireConnection('registrar una persona');
-    return api.createPerson(input);
+    return webRepository.persons.create(input);
   },
 
   update: async (id, input) => {
-    if (isOffline()) requireConnection('actualizar la persona');
-    return api.updatePerson(id, input);
+    return webRepository.persons.update(id, input);
   },
 };
 
@@ -195,8 +189,7 @@ const driverCourseRepository: DriverCourseRepository = {
   },
 
   update: async (driverId, payload) => {
-    if (isOffline()) requireConnection('actualizar el curso vial');
-    return api.updateDriverCourse(driverId, payload);
+    return webRepository.drivers.update(driverId, payload);
   },
 };
 

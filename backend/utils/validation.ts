@@ -346,6 +346,133 @@ export const PersonUpdateSchema = z
   })
   .strict();
 
+/* --------------------------------- Rutas ---------------------------------- */
+
+const requiredIsoDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener el formato AAAA-MM-DD.');
+
+const coordinateSchema = z.tuple([
+  z.number().min(-90, 'Latitud fuera de rango.').max(90, 'Latitud fuera de rango.'),
+  z.number().min(-180, 'Longitud fuera de rango.').max(180, 'Longitud fuera de rango.'),
+]);
+
+const routeStopSchema = z
+  .object({
+    id: z.string().trim().min(1).max(80).optional(),
+    name: z.string().trim().min(1, 'El paradero necesita un nombre.').max(160),
+    type: z.enum(['terminal_origen', 'checkpoint', 'paradero', 'terminal_destino']),
+    coordinates: coordinateSchema,
+    description: z.string().trim().max(500).optional().default(''),
+    address: z.string().trim().max(300).optional().default(''),
+    avgDwellSeconds: z.number().int().min(0).max(3600).optional(),
+  })
+  .strict();
+
+export const RouteInputSchema = z
+  .object({
+    code: z.string().trim().min(1, 'El código es obligatorio.').max(20).transform((v) => v.toUpperCase()),
+    name: z.string().trim().min(3, 'El nombre de la ruta es obligatorio.').max(300),
+    shortName: z.string().trim().min(3, 'El nombre corto es obligatorio.').max(160),
+    sector: z.string().trim().max(200).optional(),
+    color: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'El color debe ser hexadecimal (#RRGGBB).')
+      .optional(),
+    badgeBg: z.string().trim().max(200).optional(),
+    resolution: z.string().trim().max(200).optional(),
+    description: z.string().trim().max(1000).optional(),
+    distanceKm: z.number().min(0).max(1000).optional(),
+    avgDurationMinutes: z.number().int().min(0).max(1440).optional(),
+    frequencyMinutes: z.string().trim().max(80).optional(),
+    schedule: z.string().trim().max(120).optional(),
+    quotaUnits: z.number().int().min(0).max(10000).optional(),
+    coordinates: z.array(coordinateSchema).max(500).optional(),
+    geofence: z.array(coordinateSchema).max(200).optional(),
+    stops: z.array(routeStopSchema).max(100).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+export const RouteGroupInputSchema = z
+  .object({
+    name: z.string().trim().min(2, 'El nombre del grupo es obligatorio.').max(120),
+    color: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'El color debe ser hexadecimal (#RRGGBB).')
+      .optional(),
+    notes: optionalText(500),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+export const RouteGroupMembersSchema = z
+  .object({
+    members: z
+      .array(
+        z
+          .object({
+            personId: z.coerce.number().int().positive(),
+            isLeader: z.boolean().optional(),
+          })
+          .strict()
+      )
+      .max(300),
+  })
+  .strict();
+
+export const RouteRotationSchema = z
+  .object({
+    routeId: z.coerce.number().int().positive('Selecciona una ruta.'),
+    groupId: z.coerce.number().int().positive('Selecciona un grupo.'),
+    weekStart: requiredIsoDate,
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+    startTime: z
+      .string()
+      .trim()
+      .regex(/^\d{2}:\d{2}$/, 'La hora debe tener el formato HH:MM.')
+      .optional(),
+    endTime: z
+      .string()
+      .trim()
+      .regex(/^\d{2}:\d{2}$/, 'La hora debe tener el formato HH:MM.')
+      .optional(),
+    requiredConductors: z.number().int().min(0).max(300).optional(),
+    notes: optionalText(500),
+  })
+  .strict();
+
+export const RouteWeekSchema = z
+  .object({
+    weekStart: requiredIsoDate.optional(),
+  })
+  .strict();
+
+export const VehicleRouteSchema = z
+  .object({
+    routeId: z.coerce.number().int().positive().nullable(),
+  })
+  .strict();
+
+/* ------------------------- Contacto del directorio ------------------------ */
+
+export const ContactPhoneSchema = z
+  .object({
+    phone: z
+      .string()
+      .trim()
+      .max(30, 'El teléfono no debe exceder 30 caracteres.')
+      .transform((v) => v.replace(/[\s()-]/g, ''))
+      .refine(
+        (v) => v === '' || /^(\+?51)?9\d{8}$/.test(v),
+        'Ingresa un celular peruano de 9 dígitos (empieza con 9).'
+      ),
+  })
+  .strict();
+
 /* --------------------------- Solicitudes de padrón ------------------------ */
 
 export const PadronChangeRequestCreateSchema = z
@@ -547,6 +674,7 @@ const importRowSchema = z.object({
   ownerDni: z.string().trim().max(20).optional(),
   ownerPhone: z.string().trim().max(40).optional(),
   ownerAddress: z.string().trim().max(300).optional(),
+  hasOwnerData: z.boolean().optional(),
   owner2FullName: z.string().trim().max(200).optional(),
   owner2Dni: z.string().trim().max(20).optional(),
   owner2Phone: z.string().trim().max(40).optional(),

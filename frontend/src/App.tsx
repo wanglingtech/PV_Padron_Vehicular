@@ -10,26 +10,77 @@ import { ToastProvider, useToast } from './components/common/Toast.tsx';
 import { Navbar } from './components/layout/Navbar.tsx';
 import { Sidebar, NavigationTab } from './components/layout/Sidebar.tsx';
 import { BottomNav } from './components/layout/BottomNav.tsx';
-import { GlobalPdfExporterModal } from './components/common/GlobalPdfExporterModal.tsx';
+// El modal de reportes arrastra jsPDF: se carga sólo al abrirlo.
+const GlobalPdfExporterModal = React.lazy(() =>
+  import('./components/common/GlobalPdfExporterModal.tsx').then((m) => ({
+    default: m.GlobalPdfExporterModal,
+  }))
+);
 import { DashboardView } from './views/DashboardView.tsx';
-import { PadronView } from './views/PadronView.tsx';
-import { PersonsView } from './views/PersonsView.tsx';
-import { VehicleDetailView } from './views/VehicleDetailView.tsx';
-import { VehicleFormView } from './views/VehicleFormView.tsx';
-import { ExpirationsView } from './views/ExpirationsView.tsx';
-import { RoadSafetyCoursesView } from './views/RoadSafetyCoursesView.tsx';
-import { OperatorPortalView } from './views/OperatorPortalView.tsx';
 import { LoginView } from './views/LoginView.tsx';
 import { PasswordResetView } from './views/PasswordResetView.tsx';
-import { ImportExportView } from './views/ImportExportView.tsx';
-import { AuditHistoryView } from './views/AuditHistoryView.tsx';
-import { UsersView } from './views/UsersView.tsx';
-import { SettingsView } from './views/SettingsView.tsx';
 import { PortalHomeView } from './views/PortalHomeView.tsx';
-import { PortalManagementView } from './views/PortalManagementView.tsx';
-import { BackupMigrationView } from './views/BackupMigrationView.tsx';
-import { ContactsDirectoryView } from './views/ContactsDirectoryView.tsx';
 import { api } from './api/client.ts';
+
+// Vistas que arrastran librerías pesadas (ExcelJS, generación de archivos):
+// se cargan cuando el usuario abre el módulo, no en el arranque.
+const RoadSafetyCoursesView = React.lazy(() =>
+  import('./views/RoadSafetyCoursesView.tsx').then((m) => ({ default: m.RoadSafetyCoursesView }))
+);
+const ImportExportView = React.lazy(() =>
+  import('./views/ImportExportView.tsx').then((m) => ({ default: m.ImportExportView }))
+);
+const PadronView = React.lazy(() =>
+  import('./views/PadronView.tsx').then((m) => ({ default: m.PadronView }))
+);
+const PersonsView = React.lazy(() =>
+  import('./views/PersonsView.tsx').then((m) => ({ default: m.PersonsView }))
+);
+const ExpirationsView = React.lazy(() =>
+  import('./views/ExpirationsView.tsx').then((m) => ({ default: m.ExpirationsView }))
+);
+const AuditHistoryView = React.lazy(() =>
+  import('./views/AuditHistoryView.tsx').then((m) => ({ default: m.AuditHistoryView }))
+);
+const SettingsView = React.lazy(() =>
+  import('./views/SettingsView.tsx').then((m) => ({ default: m.SettingsView }))
+);
+
+// El mapa (Leaflet), los formularios y los módulos administrativos tampoco
+// forman parte del arranque: se descargan al abrir su pestaña.
+const VehicleDetailView = React.lazy(() =>
+  import('./views/VehicleDetailView.tsx').then((m) => ({ default: m.VehicleDetailView }))
+);
+const VehicleFormView = React.lazy(() =>
+  import('./views/VehicleFormView.tsx').then((m) => ({ default: m.VehicleFormView }))
+);
+const OperatorPortalView = React.lazy(() =>
+  import('./views/OperatorPortalView.tsx').then((m) => ({ default: m.OperatorPortalView }))
+);
+const UsersView = React.lazy(() =>
+  import('./views/UsersView.tsx').then((m) => ({ default: m.UsersView }))
+);
+const PortalManagementView = React.lazy(() =>
+  import('./views/PortalManagementView.tsx').then((m) => ({ default: m.PortalManagementView }))
+);
+const BackupMigrationView = React.lazy(() =>
+  import('./views/BackupMigrationView.tsx').then((m) => ({ default: m.BackupMigrationView }))
+);
+const ContactsDirectoryView = React.lazy(() =>
+  import('./views/ContactsDirectoryView.tsx').then((m) => ({ default: m.ContactsDirectoryView }))
+);
+const RoutesView = React.lazy(() =>
+  import('./views/RoutesView.tsx').then((m) => ({ default: m.RoutesView }))
+);
+
+function CargandoVista() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+      <div className="h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600 dark:border-slate-700" />
+      <span className="sr-only">Cargando módulo…</span>
+    </div>
+  );
+}
 
 function AppContent() {
   const { isLoggedIn, isAuthLoading, isOperator, hasModuleAccess } = useAuth();
@@ -195,52 +246,61 @@ function AppContent() {
         />
 
         {/* Modal Global de Generación de Reportes PDF Oficiales */}
-        <GlobalPdfExporterModal
-          isOpen={isGlobalPdfModalOpen}
-          onClose={() => setIsGlobalPdfModalOpen(false)}
-          defaultModule={
-            currentTab === 'padron'
-              ? 'padron'
-              : currentTab === 'personas'
-              ? 'personas'
-              : currentTab === 'vencimientos'
-              ? 'vencimientos'
-              : currentTab === 'curso-vial'
-              ? 'curso-vial'
-              : 'padron'
-          }
-        />
+        {isGlobalPdfModalOpen && (
+          <React.Suspense fallback={null}>
+            <GlobalPdfExporterModal
+              isOpen={isGlobalPdfModalOpen}
+              onClose={() => setIsGlobalPdfModalOpen(false)}
+              defaultModule={
+                currentTab === 'padron'
+                  ? 'padron'
+                  : currentTab === 'personas'
+                  ? 'personas'
+                  : currentTab === 'vencimientos'
+                  ? 'vencimientos'
+                  : currentTab === 'curso-vial'
+                  ? 'curso-vial'
+                  : 'padron'
+              }
+            />
+          </React.Suspense>
+        )}
 
         {/* Área de trabajo de la vista activa (Único contenedor con scroll vertical de cada módulo) */}
         <main className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-28 sm:px-6 sm:pt-6 sm:pb-32 lg:px-8 lg:pt-8 lg:pb-8 max-w-full">
           <div className="mx-auto max-w-7xl w-full min-w-0">
             {/* Si se está editando un vehículo existente */}
             {editingVehicleId !== null ? (
-              <VehicleFormView
-                vehicleId={editingVehicleId}
-                onSaved={handleVehicleSaved}
-                onCancel={() => {
-                  setEditingVehicleId(null);
-                  if (selectedVehicleId) {
-                    // Volver a la ficha que se estaba viendo
-                  } else {
-                    setCurrentTab('padron');
-                  }
-                }}
-              />
+              <React.Suspense fallback={<CargandoVista />}>
+                <VehicleFormView
+                  vehicleId={editingVehicleId}
+                  onSaved={handleVehicleSaved}
+                  onCancel={() => {
+                    setEditingVehicleId(null);
+                    if (selectedVehicleId) {
+                      // Volver a la ficha que se estaba viendo
+                    } else {
+                      setCurrentTab('padron');
+                    }
+                  }}
+                />
+              </React.Suspense>
             ) : selectedVehicleId !== null ? (
               /* Si se está viendo la ficha detallada de un vehículo */
-              <VehicleDetailView
-                vehicleId={selectedVehicleId}
-                onBack={() => {
-                  setSelectedVehicleId(null);
-                  setCurrentTab('padron');
-                }}
-                onEdit={id => handleEditVehicle(id)}
-                onDeleted={handleVehicleDeleted}
-              />
+              <React.Suspense fallback={<CargandoVista />}>
+                <VehicleDetailView
+                  vehicleId={selectedVehicleId}
+                  onBack={() => {
+                    setSelectedVehicleId(null);
+                    setCurrentTab('padron');
+                  }}
+                  onEdit={id => handleEditVehicle(id)}
+                  onDeleted={handleVehicleDeleted}
+                />
+              </React.Suspense>
             ) : (
               /* Vistas por pestañas */
+              <React.Suspense fallback={<CargandoVista />}>
               <>
                 {currentTab === 'portal-inicio' && (
                   <PortalHomeView onNavigateToTab={handleSelectTab} />
@@ -325,7 +385,12 @@ function AppContent() {
                 {currentTab === 'directorio-contacto' && (
                   <ContactsDirectoryView />
                 )}
+
+                {currentTab === 'rutas' && (
+                  <RoutesView />
+                )}
               </>
+              </React.Suspense>
             )}
 
             {/* Espaciador inferior para garantizar que en móviles/tablets ningún contenido o paginación quede obstruido por la barra inferior */}

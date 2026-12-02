@@ -20,18 +20,26 @@ import {
   ShieldCheck,
   ChevronRight,
   ExternalLink,
+  Loader2,
 } from 'lucide-react';
 import { Vehicle } from '../../types/index.ts';
 import { AssignedRoute, OFFICIAL_ROUTES, RouteStop, getVehicleAssignedRoute } from '../../utils/vehicle-routes.ts';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getStoredCompanyBrand } from '../../utils/pdf-export.ts';
+import { api } from '../../api/client.ts';
+import { useAuth } from '../../context/AuthContext.tsx';
+import { useToast } from '../../components/common/Toast.tsx';
 
 interface VehicleRouteMapProps {
   vehicle: Vehicle;
 }
 
 export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => {
+  const { canWrite } = useAuth();
+  const { showToast } = useToast();
+  const canAssignRoute = canWrite('rutas');
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const routePolylineRef = useRef<L.Polyline | null>(null);
@@ -46,22 +54,68 @@ export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => 
   }, [vehicle.padronNumber, vehicle.id]);
 
   const [selectedRoute, setSelectedRoute] = useState<AssignedRoute>(defaultRoute);
+  const [availableRoutes, setAvailableRoutes] = useState<AssignedRoute[]>(OFFICIAL_ROUTES);
+  const [assigning, setAssigning] = useState(false);
+  const [assignedRouteId, setAssignedRouteId] = useState<number | null>(vehicle.routeId ?? null);
   const [mapLayer, setMapLayer] = useState<'streets' | 'satellite' | 'carto'>('streets');
   const [showGeofence, setShowGeofence] = useState<boolean>(true);
   const [showStops, setShowStops] = useState<boolean>(true);
   const [selectedStop, setSelectedStop] = useState<RouteStop | null>(null);
+
+  // Rutas configuradas en la base de datos (con respaldo del catálogo local)
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getRoutes()
+      .then((routes) => {
+        if (cancelled || routes.length === 0) return;
+        setAvailableRoutes(routes);
+        const assigned = vehicle.routeId
+          ? routes.find((r) => Number(r.id) === vehicle.routeId)
+          : undefined;
+        const suggested = getVehicleAssignedRoute(vehicle.padronNumber, vehicle.id);
+        const suggestedMatch = routes.find((r) => r.code === suggested.code);
+        setAssignedRouteId(vehicle.routeId ?? null);
+        setSelectedRoute(assigned || suggestedMatch || routes[0]);
+      })
+      .catch(() => {
+        // Sin conexión se mantiene el catálogo local.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicle.routeId, vehicle.padronNumber, vehicle.id]);
+
+  // Sincronizar si cambia el vehículo y aún no hay rutas persistidas
+  useEffect(() => {
+    if (availableRoutes === OFFICIAL_ROUTES) {
+      setSelectedRoute(getVehicleAssignedRoute(vehicle.padronNumber, vehicle.id));
+    }
+  }, [vehicle.padronNumber, vehicle.id, availableRoutes]);
+
+  const handleAssignRoute = async () => {
+    const numericId = Number(selectedRoute.id);
+    if (!Number.isFinite(numericId)) {
+      showToast('Guarda la ruta en el módulo «Rutas & Rotación» antes de asignarla.', 'error');
+      return;
+    }
+    try {
+      setAssigning(true);
+      await api.setVehicleRoute(vehicle.id, numericId);
+      setAssignedRouteId(numericId);
+      showToast(`Ruta ${selectedRoute.code} asignada a la unidad ${vehicle.padronNumber}.`, 'success');
+    } catch (error: any) {
+      showToast(error.message || 'No se pudo asignar la ruta.', 'error');
+    } finally {
+      setAssigning(false);
+    }
+  };
 
   // Estados de simulación de recorrido
   const [isSimulating, setIsSimulating] = useState(false);
   const [simStepIndex, setSimStepIndex] = useState(0);
   const [simSpeed, setSimSpeed] = useState(25); // km/h
   const simIntervalRef = useRef<any>(null);
-
-  // Sincronizar si cambia el vehículo
-  useEffect(() => {
-    const route = getVehicleAssignedRoute(vehicle.padronNumber, vehicle.id);
-    setSelectedRoute(route);
-  }, [vehicle.padronNumber, vehicle.id]);
 
   // Documentos vigentes o vencidos para el permiso de circulación
   const isDocumentCompliant =
@@ -363,6 +417,23 @@ export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => 
     const brand = getStoredCompanyBrand();
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
+    /**
+     * jsPDF con Helvetica usa WinAnsi: las flechas y otros símbolos fuera de
+     * Latin-1 se imprimen como caracteres corruptos y desbordan la celda.
+     * Se normalizan antes de dibujar.
+     */
+    const sanitize = (value?: string | null): string =>
+      String(value ?? '')
+        .replace(/[↔⇄⇆⟷]/g, '<->')
+        .replace(/[→➔➜➝]/g, '->')
+        .replace(/[←]/g, '<-')
+        .replace(/[•·]/g, '-')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/\u00A0/g, ' ')
+        .replace(/[^\x00-\xFF]/g, '?');
+
     // Cabecera institucional
     doc.setFillColor(37, 99, 235);
     doc.rect(0, 0, 210, 16, 'F');
@@ -375,13 +446,13 @@ export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => 
     // Membrete
     doc.setTextColor(15, 23, 42);
     doc.setFontSize(13);
-    doc.text(brand.name.toUpperCase(), 14, 25);
+    doc.text(sanitize(brand.name.toUpperCase()), 14, 25);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
-    doc.text(`${brand.subtitle} • RUC: ${brand.ruc || '20500000001'}`, 14, 30);
-    doc.text(`Dirección Institucional: ${brand.location || 'Sede Central'}`, 14, 34);
+    doc.text(sanitize(`${brand.subtitle} • RUC: ${brand.ruc || '20500000001'}`), 14, 30);
+    doc.text(sanitize(`Dirección Institucional: ${brand.location || 'Sede Central'}`), 14, 34);
 
     doc.setDrawColor(226, 232, 240);
     doc.line(14, 37, 196, 37);
@@ -390,32 +461,50 @@ export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => 
     autoTable(doc, {
       startY: 40,
       theme: 'grid',
+      tableWidth: 182,
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 9 },
-      styles: { fontSize: 8, cellPadding: 3 },
+      styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak', valign: 'top' },
+      columnStyles: {
+        0: { cellWidth: 88 },
+        1: { cellWidth: 94 },
+      },
       head: [['DATOS DEL VEHÍCULO EMPADRONADO', 'ESPECIFICACIÓN OFICIAL DE RUTA ASIGNADA']],
       body: [
         [
-          `Padrón Oficial: N° ${vehicle.padronNumber}\nPlaca de Rodaje: ${vehicle.plate}\nMarca / Modelo: ${vehicle.brand} (${vehicle.modelYear})\nConductor Asignado: ${vehicle.driver?.fullName || 'No asignado'}\nPropietario: ${vehicle.primaryOwner?.fullName || 'No registrado'}`,
-          `Código de Ruta: ${selectedRoute.code}\nNombre de Ruta: ${selectedRoute.name}\nSector Jurisdiccional: ${selectedRoute.sector}\nResolución Autorizatoria: ${selectedRoute.resolution}\nHorario Oficial: ${selectedRoute.schedule}`,
+          sanitize(
+            `Padrón Oficial: N° ${vehicle.padronNumber}\nPlaca de Rodaje: ${vehicle.plate}\nMarca / Modelo: ${vehicle.brand} (${vehicle.modelYear})\nConductor Asignado: ${vehicle.driver?.fullName || 'No asignado'}\nPropietario: ${vehicle.primaryOwner?.fullName || 'No registrado'}`
+          ),
+          sanitize(
+            `Código de Ruta: ${selectedRoute.code}\nNombre de Ruta: ${selectedRoute.name}\nSector Jurisdiccional: ${selectedRoute.sector}\nResolución Autorizatoria: ${selectedRoute.resolution}\nHorario Oficial: ${selectedRoute.schedule}`
+          ),
         ],
       ],
     });
 
     // Paraderos y Puntos de Control
     const stopsBody = selectedRoute.stops.map((s, idx) => [
-      `${idx + 1}`,
-      s.name,
-      s.type.replace('_', ' ').toUpperCase(),
-      s.address,
-      s.description,
-      `${s.coordinates[0].toFixed(5)}, ${s.coordinates[1].toFixed(5)}`,
+      sanitize(`${idx + 1}`),
+      sanitize(s.name),
+      sanitize(s.type.replace(/_/g, ' ').toUpperCase()),
+      sanitize(s.address),
+      sanitize(s.description),
+      sanitize(`${s.coordinates[0].toFixed(5)}, ${s.coordinates[1].toFixed(5)}`),
     ]);
 
     autoTable(doc, {
       startY: (doc as any).lastAutoTable.finalY + 6,
       theme: 'striped',
+      tableWidth: 182,
       headStyles: { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold', fontSize: 8 },
-      styles: { fontSize: 7, cellPadding: 2.5 },
+      styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak', valign: 'top' },
+      columnStyles: {
+        0: { cellWidth: 8, halign: 'center' },
+        1: { cellWidth: 42 },
+        2: { cellWidth: 22 },
+        3: { cellWidth: 38 },
+        4: { cellWidth: 46 },
+        5: { cellWidth: 26 },
+      },
       head: [['#', 'PARADERO / CONTROL', 'TIPO', 'DIRECCIÓN DE EMBARQUE', 'OBSERVACIÓN OPERATIVA', 'COORDENADAS']],
       body: stopsBody,
     });
@@ -430,14 +519,18 @@ export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(71, 85, 105);
-    doc.text(
-      '1. La presente Hoja de Ruta acredita la asignación técnica de corredor para la unidad del padrón institucional.\n2. La unidad únicamente podrá realizar maniobras y embarque de pasajeros en los paraderos autorizados.\n3. Es obligatorio mantener al día SOAT/AFOCAT, Revisión Técnica (CITV) y Curso Vial para la validez de este permiso.',
-      14,
-      finalY + 5
+    const legalText = sanitize(
+      '1. La presente Hoja de Ruta acredita la asignación técnica de corredor para la unidad del padrón institucional.\n2. La unidad únicamente podrá realizar maniobras y embarque de pasajeros en los paraderos autorizados.\n3. Es obligatorio mantener al día SOAT/AFOCAT, Revisión Técnica (CITV) y Curso Vial para la validez de este permiso.'
     );
+    const legalLines = doc.splitTextToSize(legalText, 182) as string[];
+    doc.text(legalLines, 14, finalY + 5);
 
     // Firmas
-    const sigY = finalY + 28;
+    let sigY = finalY + 12 + legalLines.length * 3.2 + 8;
+    if (sigY > 260) {
+      doc.addPage();
+      sigY = 40;
+    }
     doc.setDrawColor(148, 163, 184);
     doc.line(25, sigY, 80, sigY);
     doc.line(130, sigY, 185, sigY);
@@ -503,18 +596,31 @@ export const VehicleRouteMap: React.FC<VehicleRouteMapProps> = ({ vehicle }) => 
             <select
               value={selectedRoute.id}
               onChange={(e) => {
-                const found = OFFICIAL_ROUTES.find((r) => r.id === e.target.value);
+                const found = availableRoutes.find((r) => r.id === e.target.value);
                 if (found) setSelectedRoute(found);
               }}
               className="bg-transparent text-xs font-bold text-slate-800 dark:text-white focus:outline-none cursor-pointer"
             >
-              {OFFICIAL_ROUTES.map((r) => (
+              {availableRoutes.map((r) => (
                 <option key={r.id} value={r.id} className="dark:bg-slate-900">
                   {r.code} - {r.shortName}
                 </option>
               ))}
             </select>
           </div>
+
+          {/* Asignar la ruta seleccionada a esta unidad */}
+          {canAssignRoute && Number(selectedRoute.id) !== assignedRouteId && (
+            <button
+              onClick={handleAssignRoute}
+              disabled={assigning}
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 disabled:opacity-60 transition-colors"
+              title="Guardar esta ruta como la asignada a la unidad"
+            >
+              {assigning ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+              <span>Asignar a la unidad</span>
+            </button>
+          )}
 
           {/* Exportar Hoja de Ruta PDF */}
           <button

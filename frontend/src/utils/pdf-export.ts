@@ -1,46 +1,51 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  defaultCompanyBrand,
+  getStoredCompanyBrand,
+  setStoredCompanyBrand,
+  type CompanyBrandInfo,
+} from './company-brand.ts';
 
-export interface CompanyBrandInfo {
-  name: string;
-  subtitle: string;
-  location?: string;
-  ruc?: string;
+// Se reexportan para no romper las importaciones existentes desde pdf-export.
+export { defaultCompanyBrand, getStoredCompanyBrand, setStoredCompanyBrand };
+export type { CompanyBrandInfo };
+
+export interface PdfOutputOptions {
+  /** `true` abre el visor de impresión en vez de descargar el archivo. */
+  print?: boolean;
 }
 
-export const defaultCompanyBrand: CompanyBrandInfo = {
-  name: 'ASOCIACIÓN CENTRAL DE TRANSPORTES EN MOTOTAXIS',
-  subtitle: 'SISTEMA INTEGRAL DE GESTIÓN DE PADRÓN VEHICULAR',
-  location: 'SAN JUAN DE LURIGANCHO - LIMA, PERÚ',
-  ruc: '20549281742',
-};
+/** Descarga el PDF o lo envía directo al diálogo de impresión del sistema. */
+function guardarOImprimir(doc: jsPDF, nombre: string, options?: PdfOutputOptions): void {
+  if (!options?.print) {
+    doc.save(nombre);
+    return;
+  }
 
-// Obtiene la configuración de marca guardada en localStorage o default
-export function getStoredCompanyBrand(): CompanyBrandInfo {
-  try {
-    const raw = localStorage.getItem('padron_company_brand');
-    if (raw) {
-      const stored = JSON.parse(raw) as Partial<CompanyBrandInfo>;
-      // Compatibilidad: versiones anteriores guardaban el RUC con el prefijo
-      // "RUC:" y la interfaz ya lo muestra en el membrete.
-      if (typeof stored.ruc === 'string') {
-        stored.ruc = stored.ruc.replace(/^\s*RUC\s*:?\s*/i, '');
-      }
-      return { ...defaultCompanyBrand, ...stored };
+  const url = String(doc.output('bloburl'));
+  const ventana = window.open(url, '_blank');
+  if (!ventana) {
+    // Si el navegador bloquea la pestaña, se descarga para no perder el reporte.
+    doc.save(nombre);
+    return;
+  }
+
+  // El evento `load` y el temporizador compiten por imprimir; sólo el primero
+  // que llegue abre el diálogo (evita dos ventanas de impresión).
+  let impreso = false;
+  const imprimir = () => {
+    if (impreso) return;
+    impreso = true;
+    try {
+      ventana.focus();
+      ventana.print();
+    } catch {
+      doc.save(nombre);
     }
-  } catch {
-    // fallback
-  }
-  return defaultCompanyBrand;
-}
-
-// Guarda la configuración de la empresa
-export function setStoredCompanyBrand(info: CompanyBrandInfo) {
-  try {
-    localStorage.setItem('padron_company_brand', JSON.stringify(info));
-  } catch {
-    // ignore
-  }
+  };
+  ventana.addEventListener?.('load', imprimir, { once: true });
+  window.setTimeout(imprimir, 1200);
 }
 
 // Encabezado institucional uniforme para todos los reportes PDF
@@ -141,7 +146,7 @@ function addDocumentFooter(doc: jsPDF) {
 }
 
 // 1. Exportar Padrón Vehicular Completo
-export function exportPadronVehicularPDF(vehiclesList: any[], filterLabel?: string) {
+export function exportPadronVehicularPDF(vehiclesList: any[], filterLabel?: string, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -227,11 +232,11 @@ export function exportPadronVehicularPDF(vehiclesList: any[], filterLabel?: stri
   });
 
   addDocumentFooter(doc);
-  doc.save(`padron_vehicular_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `padron_vehicular_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 2. Exportar Directorio de Personas (Propietarios y Conductores)
-export function exportPersonsDirectoryPDF(personsList: any[], filterLabel?: string) {
+export function exportPersonsDirectoryPDF(personsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -298,11 +303,11 @@ export function exportPersonsDirectoryPDF(personsList: any[], filterLabel?: stri
   });
 
   addDocumentFooter(doc);
-  doc.save(`directorio_personas_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `directorio_personas_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 3. Exportar Reporte de Vencimientos / Alertas Documentarias
-export function exportExpirationsReportPDF(expirationsList: any[], filterLabel?: string) {
+export function exportExpirationsReportPDF(expirationsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -363,11 +368,11 @@ export function exportExpirationsReportPDF(expirationsList: any[], filterLabel?:
   });
 
   addDocumentFooter(doc);
-  doc.save(`reporte_vencimientos_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `reporte_vencimientos_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 4. Exportar Reporte de Conductores & Curso de Educación Vial Anual (Solicitado expresamente)
-export function exportRoadSafetyCourseReportPDF(driversWithCourse: any[], filterLabel?: string) {
+export function exportRoadSafetyCourseReportPDF(driversWithCourse: any[], filterLabel?: string, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -462,11 +467,11 @@ export function exportRoadSafetyCourseReportPDF(driversWithCourse: any[], filter
   });
 
   addDocumentFooter(doc);
-  doc.save(`curso_vial_conductores_${year}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `curso_vial_conductores_${year}_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 4b. Planilla Oficial de Asistencia y Evaluación Presencial (Física) para el Administrador
-export function exportRoadSafetyAttendanceSheetPDF(driversList: any[], courseYear?: number) {
+export function exportRoadSafetyAttendanceSheetPDF(driversList: any[], courseYear?: number, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -590,11 +595,11 @@ export function exportRoadSafetyAttendanceSheetPDF(driversList: any[], courseYea
   }
 
   addDocumentFooter(doc);
-  doc.save(`planilla_evaluacion_curso_vial_${year}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `planilla_evaluacion_curso_vial_${year}_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 5. Exportar Historial de Padrones y Reasignaciones
-export function exportPadronHistoryPDF(historyList: any[]) {
+export function exportPadronHistoryPDF(historyList: any[], options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -653,11 +658,11 @@ export function exportPadronHistoryPDF(historyList: any[]) {
   });
 
   addDocumentFooter(doc);
-  doc.save(`historial_padrones_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `historial_padrones_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 5b. Exportar Bitácora Detallada de Auditoría y Trazabilidad (Quién, Cuándo y Qué Acción)
-export function exportAuditLogPDF(logsList: any[], filterLabel?: string) {
+export function exportAuditLogPDF(logsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -764,11 +769,11 @@ export function exportAuditLogPDF(logsList: any[], filterLabel?: string) {
   });
 
   addDocumentFooter(doc);
-  doc.save(`bitacora_auditoria_padron_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `bitacora_auditoria_padron_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 
 // 6. Exportar Padrón y Directorio Exclusivo de Conductores (con estado ACTIVO / INACTIVO, DNI, Licencia y Unidad)
-export function exportDriversDirectoryPDF(driversList: any[], filterLabel?: string) {
+export function exportDriversDirectoryPDF(driversList: any[], filterLabel?: string, options?: PdfOutputOptions) {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -867,6 +872,6 @@ export function exportDriversDirectoryPDF(driversList: any[], filterLabel?: stri
   });
 
   addDocumentFooter(doc);
-  doc.save(`padron_conductores_${new Date().toISOString().slice(0, 10)}.pdf`);
+  guardarOImprimir(doc, `padron_conductores_${new Date().toISOString().slice(0, 10)}.pdf`, options);
 }
 

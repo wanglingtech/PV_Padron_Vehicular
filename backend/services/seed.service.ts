@@ -17,6 +17,7 @@ import { portalEvents, portalPosts, systemRoles, users } from '../db/schema.ts';
 import { hashPassword } from './password.service.ts';
 import { DEFAULT_USER_ACCOUNTS, ROLE_DEFINITIONS } from '../../shared/roles.ts';
 import { shouldSeedDemoData, isProduction } from '../config/env.ts';
+import { seedDefaultRoutes } from '../db/routes.ts';
 
 /**
  * Inicializa los roles maestros y la matriz de permisos.
@@ -311,6 +312,7 @@ export async function seedDemoPortalContent(): Promise<void> {
 export async function seedDatabase(options?: { includeDemoData?: boolean }): Promise<void> {
   try {
     await seedSystemRoles();
+    await seedDefaultRoutes();
 
     const includeDemo = options?.includeDemoData ?? shouldSeedDemoData();
     if (includeDemo) {

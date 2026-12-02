@@ -87,11 +87,23 @@ Ver [`SEGURIDAD.md`](SEGURIDAD.md). Resumen:
 
 ## 7. Rendimiento
 
+- [x] Code splitting por vista (React.lazy en `App.tsx`).
+- [x] Lazy loading de mapas y librerías pesadas (`leaflet`, `exceljs`, `jspdf`, `recharts`).
+- [x] Pantalla de carga (`index.html`) con logo, frase y barra de progreso, retirada al primer render.
+- [x] Chunks separados para `react`, `pdf` y `excel` (`vite.config.ts`).
 - [ ] Medir Lighthouse (objetivo: Performance ≥ 90, Accessibility ≥ 90).
-- [ ] Code splitting por vista.
-- [ ] Lazy loading de mapas y librerías pesadas (`leaflet`, `exceljs`, `jspdf`).
 - [ ] Compresión de imágenes antes de subir.
 - [ ] Cache de catálogos y roles.
+
+Medición del build de producción tras el splitting:
+
+| Chunk | Peso | Cuándo se descarga |
+| :--- | ---: | :--- |
+| `index` (arranque) | ≈ 489 kB (132 kB gzip) | Siempre |
+| `excel` | ≈ 940 kB (271 kB gzip) | Al abrir Importar/Exportar |
+| `pdf` | ≈ 423 kB (139 kB gzip) | Al generar un PDF |
+| `StatCardsWithCharts` (recharts) | ≈ 422 kB (120 kB gzip) | Al abrir el panel |
+| `VehicleDetailView` (leaflet) | ≈ 220 kB (60 kB gzip) | Al abrir una ficha |
 
 ---
 

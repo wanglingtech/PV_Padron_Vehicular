@@ -122,7 +122,7 @@ Esperado:
 - [x] Validación Zod en el 100 % de las escrituras (`npm test` lo verifica).
 - [x] Sanitización de uploads verificada (`backend/__tests__/upload.service.test.ts`).
 - [x] Recuperación de contraseña probada (`backend/__tests__/password-reset.test.ts`).
-- [x] 277 pruebas automatizadas en verde (`npm test`).
+- [x] 296 pruebas automatizadas en verde (`npm test`).
 - [x] 10 flujos E2E en verde (`npm run test:e2e`).
 - [x] Accesibilidad verificada con axe-core (sin violaciones graves en módulos principales).
 

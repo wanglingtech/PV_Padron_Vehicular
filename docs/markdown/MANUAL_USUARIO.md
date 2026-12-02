@@ -4,9 +4,15 @@
 1. **Inicio de Sesión**:
    - Ingrese con `admin@transporte.pe` o use el botón "Demo Admin".
    - Tendrá acceso a las 5 categorías del menú lateral: Operaciones & Flota, Personal & Conductores, Control Documentario, Portal del Operario y Administración.
-2. **Descargar Reportes en PDF**:
+2. **Descargar o imprimir Reportes en PDF**:
    - En cada sección (Padrón, Personas, Vencimientos, Curso Vial), presione el botón **"Descargar PDF"** para obtener el documento oficial con membrete institucional, fecha y numeración de página.
-3. **Cruce de Actas de Curso Vial**:
+   - En el mismo cuadro puede elegir **"Imprimir"**: se abre el diálogo de impresión del sistema sin guardar el archivo antes.
+3. **Importar el padrón o una constatación**:
+   - Vaya a **Importar / Exportar** y suba el archivo `.xlsx`.
+   - Revise la vista previa: las filas nuevas, actualizaciones, conflictos y duplicados se marcan antes de confirmar.
+   - Una planilla de constatación (solo conductor y AFOCAT) **actualiza** la unidad existente sin borrar al propietario.
+   - El detalle del formato está en [IMPORTACION-EXPORTACION.md](IMPORTACION-EXPORTACION.md).
+4. **Cruce de Actas de Curso Vial**:
    - Diríjase a **"Conductores & Curso Vial"**.
    - Haga clic en **"Cargar Acta de Aprobados"**.
    - Suba un archivo Excel (.xlsx) o pegue los números de DNI del acta de tránsito.

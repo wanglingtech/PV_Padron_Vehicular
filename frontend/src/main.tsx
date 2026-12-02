@@ -23,3 +23,22 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// En escritorio se crea/actualiza el esquema espejo SQLite al arrancar. Se
+// importa de forma dinámica: en la web no se descarga ni se ejecuta.
+if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+  void import('./repository/offline/sqlite.ts')
+    .then((modulo) => modulo.openSqliteMirror())
+    .catch((error) => console.warn('[sqlite] No se pudo abrir el espejo local:', error));
+}
+
+// La pantalla de carga vive en index.html para mostrarse antes de que el
+// JavaScript termine de cargar; se retira en cuanto la app pinta.
+function ocultarPantallaDeCarga() {
+  const splash = document.getElementById('boot-splash');
+  if (!splash) return;
+  splash.classList.add('boot-splash--oculto');
+  window.setTimeout(() => splash.remove(), 400);
+}
+
+requestAnimationFrame(() => window.setTimeout(ocultarPantallaDeCarga, 120));
