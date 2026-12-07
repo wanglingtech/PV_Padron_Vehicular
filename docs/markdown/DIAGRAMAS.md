@@ -70,6 +70,7 @@ erDiagram
         int model_year
         text status
         int driver_id FK
+        int route_id FK
     }
     VEHICLE_OWNERS {
         serial id PK
@@ -139,12 +140,47 @@ erDiagram
         text event_date
         text status
     }
+    ROUTES {
+        serial id PK
+        text code UK
+        text name
+        text short_name
+        text color
+        int quota_units
+        boolean is_active
+    }
+    ROUTE_GROUPS {
+        serial id PK
+        text name
+        text color
+        boolean is_active
+    }
+    ROUTE_GROUP_MEMBERS {
+        serial id PK
+        int group_id FK
+        int person_id FK
+        boolean is_leader
+    }
+    ROUTE_ROTATIONS {
+        serial id PK
+        int route_id FK
+        int group_id FK
+        text week_start
+        text start_time
+        text end_time
+        int required_conductors
+    }
 
     SYSTEM_ROLES ||--o{ USERS : asigna
     PERSONS ||--o{ VEHICLE_OWNERS : posee
     PERSONS ||--o{ VEHICLE_DRIVERS : conduce
+    PERSONS ||--o{ ROUTE_GROUP_MEMBERS : integra
     VEHICLES ||--o{ VEHICLE_OWNERS : tiene
     VEHICLES ||--o{ VEHICLE_DRIVERS : tiene
+    ROUTES ||--o{ VEHICLES : asigna
+    ROUTES ||--o{ ROUTE_ROTATIONS : programa
+    ROUTE_GROUPS ||--o{ ROUTE_GROUP_MEMBERS : agrupa
+    ROUTE_GROUPS ||--o{ ROUTE_ROTATIONS : rota
     VEHICLES ||--o{ INSURANCES : asegura
     VEHICLES ||--o{ TECHNICAL_INSPECTIONS : inspecciona
     VEHICLES ||--o{ ROAD_SAFETY_COURSES : capacita

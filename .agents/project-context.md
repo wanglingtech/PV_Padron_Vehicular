@@ -23,11 +23,11 @@ Sistema de gestión de **padrón vehicular** para asociaciones de transporte pú
 - **RBAC en el servidor:** `requireAuth`, `requireAdmin` y `requireModule` validan rol y permisos en cada petición, refrescando el rol desde la base.
 - **Backend separado:** la lógica de servidor vive en `backend/` (`app.ts`, `routes/`, `services/`, `middleware/`, `db/`, `utils/`). `server.ts` solo arranca Express, Vite o los estáticos.
 - **Catálogo compartido:** roles, módulos y utilidades de fecha viven en `shared/` y los importan frontend y backend.
-- **Pruebas automatizadas:** Vitest + Supertest, **301 pruebas en 23 archivos** (incluye importación Excel real, conflictos, offline y rutas/rotación). Playwright para flujos E2E.
+- **Pruebas automatizadas:** Vitest + Supertest, **305 pruebas en 24 archivos** (incluye importación Excel real, conflictos, offline y rutas/rotación). Playwright para flujos E2E.
 - **Importación/exportación Excel:** formato de padrón completo y planillas de constatación (solo conductor). Ver [`docs/markdown/IMPORTACION-EXPORTACION.md`](../docs/markdown/IMPORTACION-EXPORTACION.md).
 - **Rutas y rotación:** circuitos en PostgreSQL con trazado real, paraderos, geocerca y asignación por unidad; grupos de conductores que rotan semanalmente entre rutas. Ver [`docs/markdown/RUTAS-Y-ROTACION.md`](../docs/markdown/RUTAS-Y-ROTACION.md).
 - **Offline:** caché en IndexedDB, cola automática (`outbox`) para vehículos, personas y curso vial, conflictos last-write-wins con HTTP 409 y espejo SQLite en Tauri.
-- **Escritorio:** contenedor Tauri v2 con NSIS/MSI, SQLite local e impresión directa de PDF. El primer instalador está pendiente de generar; CI de escritorio en `.github/workflows/desktop.yml`.
+- **Escritorio:** contenedor Tauri v2 con NSIS/MSI, SQLite local e impresión directa de PDF. El primer instalador ya se generó (NSIS ≈3.29 MiB, MSI ≈4.21 MiB); falta probar el espejo SQLite en un equipo real, la firma de código y las actualizaciones automáticas. CI de escritorio en `.github/workflows/desktop.yml`.
 - **Notificaciones:** resumen diario de vencimientos por correo y reporte semanal programado. El Directorio WhatsApp ya no inventa números: sin teléfono real el contacto queda inhabilitado y un rol con escritura puede agregarlo.
 
 ## Decisiones de arquitectura

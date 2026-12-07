@@ -27,6 +27,7 @@ Leyenda: **W** = escritura · **R** = lectura · **—** = sin acceso.
 | Directorio de Personas | W | W | W | R | R | R | **W** | **W** |
 | Conductores & Curso Vial | W | W | W | R | R | R | **W** | R |
 | Directorio WhatsApp | W | W | W | R | R | R | **W** | R |
+| Rutas & Rotación | W | W | W | R | R | R | **W** | **W** |
 | Alertas de Vencimiento | W | W | W | R | R | **W** | R | R |
 | Importar / Exportar | W | W | W | — | **W** | — | — | — |
 | Portal del Operario | W | W | W | **W** | — | — | — | — |
@@ -40,8 +41,9 @@ Leyenda: **W** = escritura · **R** = lectura · **—** = sin acceso.
 > - `operator` → Portal del Operario.
 > - `tesorero` → Importar / Exportar (reportes y conciliación).
 > - `fiscalizador` → Alertas de Vencimiento.
-> - `secretaria` → Personas, Curso Vial, Directorio WhatsApp y Gestión del Portal.
-> - `registrador` → Registrar Unidad, Padrón y Personas.
+> - `secretaria` → Personas, Curso Vial, Directorio WhatsApp, Rutas y Gestión del Portal.
+> - `registrador` → Registrar Unidad, Padrón, Personas y Rutas.
+> - `operator`, `tesorero` y `fiscalizador` ven Rutas en **solo lectura** (consulta de la asignación semanal).
 
 ---
 
@@ -84,7 +86,8 @@ Rutas protegidas (resumen):
 | `importar-exportar` | `GET /api/export`, `POST /api/import/preview`, `POST /api/import/preview-pdf`, `POST /api/import/confirm` |
 | `gestion-portal` | `POST/PUT/DELETE/PATCH /api/portal/posts*`, `POST/PUT/DELETE /api/portal/events*` |
 | `usuarios` | `GET /api/users` |
-| `directorio-contacto` | `GET /api/contacts` |
+| `directorio-contacto` | `GET /api/contacts`, `PUT /api/contacts/:sourceType/:sourceId/phone` |
+| `rutas` | `GET /api/routes`, `POST/PUT/DELETE /api/routes*`, `PUT /api/vehicles/:id/route`, CRUD de `/api/route-groups*` y `/api/route-rotations*`, `POST /api/route-rotations/rotate` |
 | `backup-migracion` | `GET /api/backup/export`, `GET /api/backup/stats`, `POST /api/backup/restore` |
 
 Las operaciones de máxima criticidad (retirar/reactivar unidad, cambiar o intercambiar padrón, revisar solicitudes, gestionar roles y usuarios) siguen exigiendo `requireAdmin`, que ahora acepta a `admin`, `developer` y `gerente`.

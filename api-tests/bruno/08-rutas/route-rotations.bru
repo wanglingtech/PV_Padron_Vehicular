@@ -1,0 +1,25 @@
+meta {
+  name: Consultar rotación semanal
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/route-rotations
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{adminToken}}
+  x-user-role: admin
+  x-user-email: {{adminEmail}}
+  x-user-name: {{adminName}}
+}
+
+tests {
+  test("responde 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

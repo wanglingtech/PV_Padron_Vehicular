@@ -1,0 +1,28 @@
+meta {
+  name: Operario consulta pero no escribe rutas
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/routes
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json
+  Authorization: Bearer {{operatorToken}}
+  x-user-role: operator
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("el operario recibe 403 al intentar crear", function() {
+    expect(res.status).to.equal(403);
+  });
+}

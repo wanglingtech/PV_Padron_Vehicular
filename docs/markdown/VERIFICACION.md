@@ -62,7 +62,12 @@ El smoke test verifica:
 | 22 | `GET /api/expirations` como fiscalizador | `200` |
 | 23 | `GET /api/contacts` como operario | `200` |
 | 24 | `GET /api/audit-logs` como operario | `200` |
-| 25 | `POST /api/auth/logout` | `200` |
+| 25 | `GET /api/routes` como operario | `200` (solo lectura) |
+| 26 | `POST /api/routes` como operario | `403` |
+| 27 | `POST /api/routes` como secretaría | distinto de `403` |
+| 28 | `GET /api/route-groups` como admin | `200` |
+| 29 | `GET /api/route-rotations` como admin | `200` |
+| 30 | `POST /api/auth/logout` | `200` |
 
 > El smoke test usa el login real con las cuentas demo. No crea registros: las escrituras usan `{}` para que el RBAC responda antes de la validación de datos.
 
@@ -81,11 +86,17 @@ El smoke test verifica:
 | Roles | Entrar como `registro@transporte.pe` / `registro123` | Menú con Registrar Unidad, Padrón y Personas |
 | Roles | Entrar como `secretaria@transporte.pe` / `secretaria123` | Menú con Personas, Curso Vial, Directorio y Gestión del Portal |
 | Roles | Entrar como `admin`, `soporte` o `gerencia` | Todos los módulos visibles |
-| Matriz | Admin → Cuentas y Accesos | Se ven los 8 roles institucionales y la matriz de 15 módulos |
+| Matriz | Admin → Cuentas y Accesos | Se ven los 8 roles institucionales y la matriz de 16 módulos |
 | Contraseñas | Admin → Cuentas y Accesos | La tabla no muestra contraseñas ni hashes; el modal solo permite escribir una nueva |
 | Protección | Intentar eliminar un rol institucional | La interfaz no muestra el botón y la API responde `400` |
 | Backend | Operario intenta abrir `/api/users` | `403` |
 | Datos | Crear/editar un vehículo como admin | Se guarda y aparece en el padrón |
+| Rutas | Admin → Rutas & Rotación: crear una ruta y marcar 2 puntos en el mapa | La ruta se guarda con trazado y aparece en el listado |
+| Rutas | Asignar la ruta a una unidad desde la ficha del vehículo | La unidad muestra la ruta asignada al recargar |
+| Rotación | Crear un grupo con integrantes y asignarlo a una ruta en la semana actual | La tabla muestra el grupo y la cobertura de la ruta |
+| Rotación | Pulsar “Rotar a la semana siguiente” | Cada grupo pasa a la ruta contigua sin duplicados |
+| Directorio | Contacto sin número → “Agregar número” | Se guarda el celular y se habilita WhatsApp |
+| Directorio | Usuario sin permiso de escritura | No ve el botón de editar número |
 | Auditoría | Revisar Historial | El cambio queda registrado |
 
 ---
@@ -122,7 +133,7 @@ Esperado:
 - [x] Validación Zod en el 100 % de las escrituras (`npm test` lo verifica).
 - [x] Sanitización de uploads verificada (`backend/__tests__/upload.service.test.ts`).
 - [x] Recuperación de contraseña probada (`backend/__tests__/password-reset.test.ts`).
-- [x] 296 pruebas automatizadas en verde (`npm test`).
+- [x] 305 pruebas automatizadas en verde (`npm test`).
 - [x] 10 flujos E2E en verde (`npm run test:e2e`).
 - [x] Accesibilidad verificada con axe-core (sin violaciones graves en módulos principales).
 

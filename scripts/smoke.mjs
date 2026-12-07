@@ -251,7 +251,24 @@ const main = async () => {
     200
   );
 
-  // 8. Cierre de sesión
+  // 8. Rutas y rotación
+  await expectStatus('Operario consulta rutas (solo lectura)', '/api/routes', { token: operator.token }, 200);
+  await expectStatus(
+    'Operario NO puede crear rutas',
+    '/api/routes',
+    { method: 'POST', token: operator.token, body: {} },
+    403
+  );
+  await expectNotStatus(
+    'Secretaría SÍ pasa el control de rutas',
+    '/api/routes',
+    { method: 'POST', token: secretaria.token, body: {} },
+    403
+  );
+  await expectStatus('Administrador lista grupos', '/api/route-groups', { token: admin.token }, 200);
+  await expectStatus('Administrador lista rotación', '/api/route-rotations', { token: admin.token }, 200);
+
+  // 9. Cierre de sesión
   await expectStatus('Cierre de sesión', '/api/auth/logout', { method: 'POST', cookie: admin.cookie }, 200);
 
   const failed = results.filter((r) => !r.ok);

@@ -14,7 +14,7 @@ Permite mantener un padrón depurado, gestionar propietarios y conductores, cont
   <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black" />
 </p>
 
-> ✅ **Estado del proyecto:** Fase 1 completada y Fase 2 cerrada en su base. Autenticación real con argon2id, JWT firmado y cookie `HttpOnly`; RBAC en servidor; **296 pruebas automatizadas**; E2E con Playwright; auditoría con axe-core; `npm audit` sin vulnerabilidades altas. Importación/exportación Excel verificada con la planilla real de constatación 2026; caché offline, cola automática y conflictos last-write-wins; contenedor de escritorio Tauri con SQLite e impresión directa. Listo para uso real con datos de la asociación.
+> ✅ **Estado del proyecto:** Fase 1 completada y Fase 2 cerrada en su base. Autenticación real con argon2id, JWT firmado y cookie `HttpOnly`; RBAC en servidor; **305 pruebas automatizadas**; E2E con Playwright; auditoría con axe-core; `npm audit` sin vulnerabilidades altas ni críticas. Rutas configurables con mapa, grupos de conductores y rotación semanal; importación/exportación Excel verificada con la planilla real de constatación 2026; caché offline, cola automática y conflictos last-write-wins; contenedor de escritorio Tauri con SQLite e impresión directa. Listo para uso real con datos de la asociación.
 
 ---
 
@@ -102,7 +102,8 @@ Ver [`docs/prototipos/README.md`](docs/prototipos/README.md).
 | **Registrar unidad** | Alta de vehículo con placa, motor, propietarios y documentación. | Escritura |
 | **Directorio de personas** | Propietarios y conductores con DNI, contacto y ficha. | Lectura / Escritura |
 | **Conductores & curso vial** | Carga de actas, cruce por DNI y sincronización masiva. | Lectura / Escritura |
-| **Directorio WhatsApp** | Contactos por rol con enlace directo a WhatsApp. | Lectura |
+| **Directorio WhatsApp** | Contactos por rol con enlace directo a WhatsApp y edición del número. | Lectura / Escritura |
+| **Rutas & Rotación** | Circuitos con trazado real, paraderos, grupos de conductores y rotación semanal. | Lectura / Escritura |
 | **Alertas de vencimiento** | SOAT/AFOCAT, CITV, licencias y cursos con semaforización. | Lectura / Escritura |
 | **Importar / Exportar** | Importación idempotente desde Excel/PDF y exportación de reportes. | Escritura |
 | **Portal del operario** | Vista de “mi unidad” y captura de fotos en vivo. | Escritura |
@@ -118,11 +119,11 @@ Ver [`docs/prototipos/README.md`](docs/prototipos/README.md).
 
 | Rol | Módulo propio (escritura) | Lecturas relacionadas |
 | :--- | :--- | :--- |
-| `operator` | Portal del Operario | Inicio, Dashboard, Padrón, Personas, Curso Vial, Vencimientos, Directorio |
-| `tesorero` | Importar / Exportar | Inicio, Dashboard, Padrón, Personas, Curso Vial, Vencimientos, Auditoría, Directorio, Configuración, Backup |
-| `fiscalizador` | Alertas de Vencimiento | Inicio, Dashboard, Padrón, Personas, Curso Vial, Auditoría, Directorio |
-| `secretaria` | Personas, Curso Vial, Directorio, Gestión del Portal | Inicio, Dashboard, Padrón, Vencimientos, Auditoría |
-| `registrador` | Registrar Unidad, Padrón, Personas | Inicio, Dashboard, Curso Vial, Vencimientos, Directorio |
+| `operator` | Portal del Operario | Inicio, Dashboard, Padrón, Personas, Curso Vial, Vencimientos, Directorio, Rutas (solo lectura) |
+| `tesorero` | Importar / Exportar | Inicio, Dashboard, Padrón, Personas, Curso Vial, Vencimientos, Auditoría, Directorio, Configuración, Backup, Rutas (solo lectura) |
+| `fiscalizador` | Alertas de Vencimiento | Inicio, Dashboard, Padrón, Personas, Curso Vial, Auditoría, Directorio, Rutas (solo lectura) |
+| `secretaria` | Personas, Curso Vial, Directorio, Gestión del Portal, Rutas | Inicio, Dashboard, Padrón, Vencimientos, Auditoría |
+| `registrador` | Registrar Unidad, Padrón, Personas, Rutas | Inicio, Dashboard, Curso Vial, Vencimientos, Directorio |
 
 La matriz completa y el detalle del RBAC están en [`docs/markdown/ROLES.md`](docs/markdown/ROLES.md). El backend valida las escrituras con `requireModule`, no solo el menú del frontend.
 
@@ -374,7 +375,7 @@ Copia `.env.example` y completa los valores. **Nunca subas tu `.env` real.**
 | `npm start` | Ejecuta el servidor compilado (`dist/server.cjs`). |
 | `npm run preview` | Previsualiza el build de Vite. |
 | `npm run lint` | Verificación de tipos con TypeScript en modo estricto (`tsc --noEmit`). |
-| `npm test` | Pruebas automatizadas (Vitest + Supertest, **296 pruebas en 22 archivos**) sobre la base `padron_vehicular_test`. |
+| `npm test` | Pruebas automatizadas (Vitest + Supertest, **305 pruebas en 24 archivos**) sobre la base `padron_vehicular_test`. |
 | `npm run test:watch` | Modo interactivo de las pruebas. |
 | `npm run test:e2e` | Pruebas E2E con Playwright (puerto 3100, base `padron_vehicular_test`). |
 | `npm run test:coverage` | Suite con informe de cobertura (objetivo ≥ 60 %). |
@@ -403,7 +404,7 @@ psql -U postgres -d padron_vehicular -f drizzle/0000_*.sql
 
 ### Tablas principales
 
-`system_roles`, `users`, `persons`, `vehicles`, `vehicle_owners`, `vehicle_drivers`, `insurances`, `technical_inspections`, `road_safety_courses`, `driver_licenses`, `vehicle_padron_history`, `padron_change_requests`, `audit_logs`, `portal_posts`, `portal_events`.
+`system_roles`, `users`, `persons`, `vehicles`, `vehicle_owners`, `vehicle_drivers`, `insurances`, `technical_inspections`, `road_safety_courses`, `driver_licenses`, `vehicle_padron_history`, `padron_change_requests`, `routes`, `route_groups`, `route_group_members`, `route_rotations`, `audit_logs`, `portal_posts`, `portal_events`.
 
 ---
 
@@ -413,7 +414,7 @@ La colección vive en [`api-tests/bruno/`](api-tests/bruno/):
 
 1. Abre **Bruno** → *Open Collection* → selecciona `api-tests/bruno`.
 2. Elige el entorno `local` (`api-tests/bruno/environments/local.bru`).
-3. Ejecuta las peticiones: health, vehículos, personas, dashboard, portal y auditoría.
+3. Ejecuta las peticiones: health, vehículos, personas, dashboard, portal, auditoría y rutas/rotación.
 
 Las peticiones de escritura envían los headers de desarrollo (`Authorization: Bearer dev-admin-token`). Con `AUTH_DEV_MODE=false` debes iniciar sesión con `POST /api/auth/login` y reemplazarlos por el token Bearer devuelto.
 
@@ -478,7 +479,7 @@ La documentación vive en `docs/`, organizada en tres carpetas:
 | :--- | :--- |
 | [`docs/markdown/`](docs/markdown/) | Documentación técnica en Markdown. |
 | [`docs/markdown/guias/`](docs/markdown/guias/README.md) | Guías paso a paso del `.env`: PostgreSQL, JWT, SMTP, Gemini, notificaciones, escritorio y despliegue gratuito con demo separado. |
-| [`docs/prototipos/`](docs/prototipos/) | Prototipos de UI de los 16 módulos (HTML autónomo, vector SVG e interactivo). |
+| [`docs/prototipos/`](docs/prototipos/) | Prototipos de UI de los módulos principales (HTML autónomo, vector SVG e interactivo). |
 | [`docs/screenshots/`](docs/screenshots/) | Capturas de pantalla de cada módulo, en formato WebP. |
 
 | Documento | Contenido |
@@ -489,6 +490,7 @@ La documentación vive en `docs/`, organizada en tres carpetas:
 | [`docs/markdown/DIAGRAMAS.md`](docs/markdown/DIAGRAMAS.md) | Diagramas Mermaid (arquitectura, ER, flujos). |
 | [`docs/markdown/API.md`](docs/markdown/API.md) | Endpoints de la API REST. |
 | [`docs/markdown/ROLES.md`](docs/markdown/ROLES.md) | Matriz de roles, módulos y RBAC del servidor. |
+| [`docs/markdown/RUTAS-Y-ROTACION.md`](docs/markdown/RUTAS-Y-ROTACION.md) | Rutas con mapa, grupos de conductores y rotación semanal. |
 | [`docs/markdown/AUTENTICACION.md`](docs/markdown/AUTENTICACION.md) | Flujo de sesión, cookies HttpOnly, JWT y cambio de contraseña. |
 | [`docs/markdown/MIGRACION_ARQUITECTURA.md`](docs/markdown/MIGRACION_ARQUITECTURA.md) | Cuándo y cómo separar backend, frontend y paquete compartido. |
 | [`docs/markdown/VERIFICACION.md`](docs/markdown/VERIFICACION.md) | Checklist de verificación y smoke test de la Fase 0. |

@@ -21,6 +21,7 @@ Colección [Bruno](https://www.usebruno.com/) para probar la API REST del Sistem
    - `05-dashboard`
    - `06-portal`
    - `07-auditoria`
+   - `08-rutas`
 
 ## Entornos
 
@@ -35,6 +36,7 @@ Colección [Bruno](https://www.usebruno.com/) para probar la API REST del Sistem
 
 - `create.bru` usa `TEST-001` / `TST-001`; cámbialos si ya existen.
 - `swap.bru` requiere al menos 2 vehículos con IDs válidos.
+- `08-rutas/routes-operator-readonly.bru` verifica que el operario recibe `403` al escribir rutas; el resto de peticiones de rutas usan el token de admin.
 - Los tests son tolerantes a estados esperados (`200/400/404/409`) para poder ejecutarse sobre una base vacía.
 - No incluyas datos reales en las peticiones.
 

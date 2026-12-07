@@ -67,7 +67,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 
 ### Calidad
 - [x] Vitest + Supertest configurados (base de pruebas `padron_vehicular_test`).
-- [x] Supertest para rutas críticas: **296 pruebas en 22 archivos** (auth, usuarios, padrón, portal, health, env, importación, restablecimiento de contraseña, uploads, offline).
+- [x] Supertest para rutas críticas: **305 pruebas en 24 archivos** (auth, usuarios, padrón, portal, health, env, importación, restablecimiento de contraseña, uploads, offline, rutas/rotación y directorio).
 - [x] Unitarias para `shared/date-utils.ts`, `backend/utils/validation.ts`, `backend/utils/excel-handler.ts` y `backend/services/upload.service.ts`.
 - [x] Playwright para flujos E2E (login, alta, swap de padrón, importación Excel) en puerto dedicado 3100.
 - [x] axe-core para accesibilidad (sin violaciones graves en los módulos principales, tema claro y oscuro).
@@ -179,9 +179,12 @@ Ver [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 | Prioridad | Deuda | Impacto |
 | :---: | :--- | :--- |
-| 🔴 Alta | E2E (Playwright) y cobertura ≥ 60% | Regresiones |
+| 🔴 Alta | E2E (Playwright) de rutas/rotación y directorio; CI aún no ejecuta E2E | Regresiones |
+| 🟠 Media | `RoutesView.tsx` concentra ~1.900 líneas (dividir en componentes y hook) | Mantenibilidad |
+| 🟠 Media | Rutas y rotación no están en la caché offline | Uso en campo |
 | 🟠 Media | `backend/app.ts` todavía concentra el seed y el montaje | Mantenibilidad |
 | 🟠 Media | Sin separación frontend/API | Despliegue |
+| 🟡 Baja | Asignación del conductor ligada por nombre; falta `users.personId` | Consulta por DNI |
 | 🟡 Baja | Sin paginación en algunos listados | Rendimiento |
 | 🟡 Baja | Sin i18n | Alcance |
 
@@ -189,8 +192,8 @@ Ver [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 ## Próximos 5 pasos concretos
 
-1. Generar el primer instalador (`npm run desktop:build`) y probar el espejo SQLite en un equipo real.
-2. Publicar el workflow `desktop.yml` con artefactos MSI/NSIS.
-3. Definir claves de firma y activar `tauri-plugin-updater`.
-4. Desplegar frontend en Vercel y API + BD en Railway/Supabase.
+1. Probar el espejo SQLite del instalador en un equipo real y validar la impresión directa.
+2. Definir claves de firma y activar `tauri-plugin-updater` (actualizaciones automáticas).
+3. Cargar en producción las cuentas reales (secretaría, registrador, operarios) y limpiar los teléfonos marcador `XXXX`.
+4. Desplegar frontend en Vercel y API + BD en Railway/Supabase; correr `npm run smoke` contra el entorno.
 5. Evaluar multi-asociación (tenant) y PWA móvil (Fase 4).

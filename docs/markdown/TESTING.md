@@ -9,7 +9,7 @@ npm run test:coverage # suite con informe de cobertura
 npm run test:e2e      # flujos E2E con Playwright
 ```
 
-Estado actual: **296 pruebas en 22 archivos** (Vitest + Supertest) y **10 flujos E2E** (Playwright), todo en verde.
+Estado actual: **305 pruebas en 24 archivos** (Vitest + Supertest) y **10 flujos E2E** (Playwright), todo en verde.
 
 ---
 
@@ -67,6 +67,8 @@ npm run test:e2e               # E2E en el puerto 3100 (no toca la base real)
 | `vehicles.test.ts` | Listado, filtros, `404` inexistente, `400` id inválido, validación Zod en el alta, permisos de escritura. |
 | `vehicles-queries.test.ts` | Consultas y paginación del padrón. |
 | `padron-changes.test.ts` | Reasignación, intercambio y trazabilidad de padrones. |
+| `routes.test.ts` | Rutas, grupos de conductores y rotación: RBAC (operario solo lectura), CRUD y asignación semanal. |
+| `contacts.test.ts` | Directorio: validación de celulares para WhatsApp y `404` JSON en rutas `/api` desconocidas. |
 | `write-routes.validation.test.ts` | Zod en todas las rutas de escritura: cuerpos incompletos, tipos erróneos y campos desconocidos. |
 | `write-routes.happy-path.test.ts` | Camino feliz de las rutas de escritura principales. |
 | `validation.test.ts` | Esquemas Zod y mensajes de error en español. |
@@ -81,7 +83,7 @@ npm run test:e2e               # E2E en el puerto 3100 (no toca la base real)
 | `web.test.ts` | Escrituras encoladas al perder la red (vehículos, personas y curso vial), reconexión y errores de validación que no se encolan. |
 | `outbox.test.ts` | UUID v7 para idempotencia y orden de la cola. |
 
-Total: **296 pruebas**.
+Total: **305 pruebas**.
 
 ---
 
@@ -96,6 +98,14 @@ Total: **296 pruebas**.
 
 - `POST /api/drivers/courses/bulk-sync`.
 - Casos de error de restauración de backups con archivo corrupto.
+- Rotación: round-robin sin duplicados, grupo sin integrantes y cambio de semana.
+- `PUT /api/contacts/:sourceType/:sourceId/phone`: permisos y limpieza del número.
+
+### Pruebas E2E pendientes
+
+- Alta/edición de rutas con mapa y asignación de ruta a una unidad.
+- Creación de grupo, integrantes y rotación semanal.
+- Directorio WhatsApp: agregar número y deshabilitar contacto sin teléfono.
 
 ### Pruebas E2E (Playwright) — implementadas
 

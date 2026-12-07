@@ -1,0 +1,28 @@
+meta {
+  name: Listar rutas
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/routes
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{adminToken}}
+  x-user-role: admin
+  x-user-email: {{adminEmail}}
+  x-user-name: {{adminName}}
+}
+
+tests {
+  test("responde 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  test("devuelve un arreglo de rutas", function() {
+    expect(res.body).to.be.an("array");
+  });
+}
