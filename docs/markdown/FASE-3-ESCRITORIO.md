@@ -3,7 +3,7 @@
 Estado: **contenedor listo e instaladores generados** (NSIS `.exe` y MSI). La app
 de escritorio reutiliza exactamente el mismo frontend y el mismo cliente API que
 la web; no hay una segunda interfaz que mantener. Falta la prueba en un equipo
-destino y la firma de código.
+destino, un flujo de releases para usuarios y la firma de código donde aplique.
 
 ---
 
@@ -126,13 +126,81 @@ es necesario para el flujo actual (el usuario elige impresora en el diálogo).
 
 ---
 
-## 5. Actualizaciones automáticas
+## 5. Actualizaciones por plataforma
 
-Pendiente: requiere un par de claves de firma que debe generar y custodiar el
-responsable del proyecto.
+La meta es que cada instalación compatible detecte una nueva versión, explique
+qué cambia y permita al usuario confirmar la descarga e instalación. No se debe
+forzar una actualización ni reiniciar la aplicación sin aviso, salvo que se
+defina explícitamente una política de seguridad para una versión crítica.
+
+### Comportamiento esperado en la aplicación
+
+1. Consultar actualizaciones al iniciar, cuando vuelve la conexión y desde una
+   acción visible «Buscar actualizaciones» en Acerca de/Configuración; no
+   consultar en cada cambio de vista.
+2. Si no hay versión nueva, mostrar «La aplicación está actualizada» solo ante
+   una comprobación iniciada por la persona. Si la red no está disponible,
+   mantener la aplicación utilizable y ofrecer reintentar.
+3. Si hay una actualización, mostrar versión, notas y tamaño/plataforma cuando
+   esos datos estén disponibles, con **Actualizar ahora** y **Más tarde**.
+4. Descargar únicamente después de la confirmación. Mostrar progreso real,
+   permitir cancelar antes de instalar y comunicar claramente errores de red,
+   firma o instalación.
+5. Verificar la firma antes de instalar. Al terminar, solicitar reinicio cuando
+   la plataforma lo requiera y conservar sesión recuperable y datos locales.
+6. La UI web no intenta reemplazar silenciosamente los archivos abiertos. En
+   una PWA, el service worker detecta la nueva versión y ofrece «Recargar para
+   actualizar»; la persona elige cuándo recargar.
+
+Las actualizaciones críticas obligatorias, si se necesitan, requieren una
+política y señal de release separadas; no se deben inferir solo de que exista
+una versión más nueva.
+
+### Alcance por destino
+
+| Destino | Canal previsto | Requisitos antes de declararlo disponible |
+| :--- | :--- | :--- |
+| Windows NSIS `.exe` / MSI | Tauri updater firmado; instalador también disponible como descarga | Probar ambos formatos, arquitectura, instalación por usuario, aviso/confirmación, firma y actualización desde una versión anterior. |
+| Linux AppImage / DEB | Tauri updater firmado donde el formato esté soportado; descarga alternativa de cada paquete | Probar por separado AppImage y DEB, arquitectura, firma, permisos y conservación de datos. |
+| macOS DMG | Distribución y mecanismo de actualización compatibles con el bundle firmado | Runner macOS, firma, notarización cuando se distribuya públicamente y prueba en equipo real; generar un DMG por sí solo no configura actualizaciones. |
+| Android APK | Canal de release de APK firmado y flujo compatible con el instalador del sistema | Mantener `applicationId` y certificado Android; aumentar `versionCode`; comprobar que Android permite confirmar la actualización y conserva los datos. El updater Tauri lista Android como plataforma soportada, pero este repositorio aún no tiene workflow APK ni prueba de actualización. |
+| iOS | Definir canal de distribución y mecanismo permitido por la plataforma | No está configurado ni publicado aquí; no prometer actualización hasta implementar y probar su pipeline y distribución. |
+| Web | Deploy del mismo origen; PWA cuando se implemente | La web actual no tiene service worker/PWA. Añadir detección de versión y aviso de recarga al implementar ese canal. |
+
+El updater de Tauri declara soporte para varias plataformas, pero eso no crea por
+sí solo los paquetes, firmas, releases ni experiencia de actualización. Cada
+formato necesita un build nativo, el artefacto correcto y una prueba de upgrade.
+La documentación actual del plugin declara Windows, Linux, macOS, Android e
+iOS y requiere Rust 1.94 o superior. Este proyecto declara `rust-version = 1.85`
+en `src-tauri/Cargo.toml`; al incorporar el plugin hay que confirmar y ajustar
+el mínimo real de Rust, el lockfile y los runners. Ver la
+[documentación oficial del updater de Tauri](https://v2.tauri.app/plugin/updater/).
+
+### Versiones, publicación y compatibilidad
+
+- Mantener sincronizados `package.json`, `src-tauri/tauri.conf.json` y
+  `src-tauri/Cargo.toml`; para Android incrementar también el `versionCode`.
+- Cada release usa un tag SemVer nuevo e inmutable. No reemplazar un instalador
+  bajo la misma versión/tag.
+- El workflow actual `.github/workflows/desktop.yml` genera y sube artefactos
+  de escritorio a Actions al publicar un tag o ejecutarlo manualmente; todavía
+  no publica un GitHub Release, `latest.json`, manifiesto de PWA ni APK.
+- Una publicación completa debe incluir notas, paquetes por sistema/arquitectura,
+  firmas/verificaciones y metadatos de actualización para cada canal.
+- Guardar las claves privadas de Tauri y Android fuera del repositorio, en un
+  almacén seguro y con copia de recuperación controlada. La clave pública del
+  updater se incluye en la configuración; perder la privada impide firmar
+  actualizaciones que acepten las instalaciones existentes.
+- Una actualización de frontend/servidor y una migración de SQLite/PostgreSQL
+  son operaciones distintas. Mantener compatibilidad del API y migrar datos sin
+  borrarlos; no ejecutar un reset o `db:push` del usuario como parte del
+  actualizador del cliente.
+
+Pendiente: plugin, permisos/capacidades, endpoint, llaves y release workflow
+deben configurarse y probarse por cada plataforma.
 
 ```bash
-# 1. Generar claves (guarda la privada fuera del repositorio)
+# 1. Generar las claves oficiales una sola vez (guarda la privada fuera del repositorio)
 npx tauri signer generate -w ~/.tauri/padron.key
 
 # 2. Añadir el plugin
@@ -165,8 +233,9 @@ Variables de entorno para firmar en CI:
 | `TAURI_SIGNING_PRIVATE_KEY` | Contenido de la clave privada (secreto de GitHub). |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Contraseña de la clave, si tiene. |
 
-Sin claves, el resto de la Fase 3 funciona; solo queda desactivada la
-auto-actualización.
+Estos comandos describen el trabajo futuro, no una configuración ya activa. Sin
+claves, releases firmadas y pruebas de actualización desde una versión previa,
+la app solo se distribuye mediante instaladores descargables.
 
 ---
 
@@ -239,6 +308,10 @@ Checklist antes de distribuir:
 - [ ] Al reconectar, la cola se vacía.
 - [ ] «Imprimir» abre el diálogo del sistema.
 - [x] La versión de `package.json` y `tauri.conf.json` coinciden (0.1.0).
+- [ ] Cada plataforma comprueba versión actual/nueva, muestra notas y pide confirmación.
+- [ ] Actualizar ahora, Más tarde, sin conexión, descarga cancelada y firma inválida tienen resultados visibles y seguros.
+- [ ] Una instalación anterior se actualiza sin perder sesión recuperable ni datos SQLite.
+- [ ] Los canales demo y real no detectan ni instalan releases del otro canal.
 
 ---
 

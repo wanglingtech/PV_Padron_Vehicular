@@ -15,7 +15,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 - [x] Documentación en `docs/`.
 - [x] Instrucciones para agentes en `AGENTS.md` y `.agents/`.
 - [x] Colección de pruebas de API (Bruno).
-- [x] CI básico (lint + build).
+- [x] CI de calidad, auditoría de dependencias y suite Vitest/PostgreSQL; Playwright E2E aún no corre en CI.
 - [x] Validación de conexión a PostgreSQL al arrancar.
 - [x] Health check con estado real de la base.
 - [x] Matriz de roles y módulos (`admin`, `developer`, `gerente` con acceso total; el resto con su módulo propio y lecturas relacionadas).
@@ -43,7 +43,7 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 ### Arquitectura de despliegue
 - [x] Decisión registrada: mantener **monolito modular** (`npm run dev`, un proceso, puerto 3000).
 - [x] Guía de migración a repos separados en [`MIGRACION_ARQUITECTURA.md`](MIGRACION_ARQUITECTURA.md).
-- [ ] Migrar a backend/frontend/shared separados solo cuando se cumplan ≥ 2 triggers del documento.
+- [ ] Separar backend/frontend/shared únicamente si se cumplen ≥ 2 triggers del documento; no es requisito para cerrar el monolito actual.
 
 ### Autenticación y autorización
 - [x] Endpoint `POST /api/auth/login` con validación de contraseña.
@@ -75,12 +75,12 @@ Leyenda: `[x]` hecho · `[ ]` pendiente · `[~]` en progreso
 
 ### Producto
 - [x] Rutas configurables en PostgreSQL con trazado real, paraderos, geocerca y asignación por unidad; grupos de conductores y rotación semanal (`RUTAS-Y-ROTACION.md`).
-- [x] Notificaciones de vencimiento por correo (resumen diario configurable). WhatsApp queda como enlace manual `wa.me` desde el directorio.
-- [x] Reportes programados (Excel + PDF reimportable por correo).
-- [ ] Multi-asociación (tenant) si aplica.
+- [~] Notificaciones de vencimiento y reportes programados por correo están implementados; el envío real requiere credenciales SMTP válidas por entorno. El arranque local reportado rechazó la autenticación SMTP (535); corregir la configuración y volver a probar. WhatsApp sigue siendo un enlace manual `wa.me`.
+- [ ] Confirmar si aplica multi-asociación antes de diseñar tenant; no implementar aislamiento multi-tenant sin confirmar ese requisito de negocio.
+- [x] Documentar la separación requerida entre demo de portafolio y producción (API, PostgreSQL, configuración y cuentas); la demo pública solo puede usar datos sintéticos (`guias/07-despliegue-gratuito-y-demo.md`).
 - [x] Prototipo de UI de los 16 módulos en `docs/prototipos/` (HTML estático, interactivo, SVG vectorial y captura WebP, generados desde la app real).
 
-**Criterio de salida:** ningún dato sensible en texto plano; pruebas automatizadas en CI; deploy web con HTTPS.
+**Criterio de salida:** ningún dato sensible en texto plano y pruebas automatizadas en CI. El despliegue HTTPS y la entrega SMTP deben verificarse en el entorno de producción elegido.
 
 ---
 
@@ -108,8 +108,9 @@ dispositivo guarda una copia de trabajo con cola de cambios.
 
 **Estado del entorno:** Rust **1.100.0** instalado ✅; Build Tools de Visual Studio
 (MSVC 14.44) instalado ✅. El primer empaquetado se generó correctamente
-(NSIS 3.29 MiB y MSI 4.21 MiB); falta probar el espejo SQLite en ejecución y la
-firma de código. Ver §5 del documento de la fase.
+(NSIS 3.29 MiB y MSI 4.21 MiB). El esquema y la cola existen, pero falta la
+validación de extremo a extremo en un equipo destino, incluida la persistencia
+SQLite, el corte/reconexión y la impresión. Ver §5 del documento de la fase.
 
 ---
 
@@ -122,11 +123,14 @@ firma de código. Ver §5 del documento de la fase.
 - [x] Instalar toolchain (Rust 1.100 + MSVC 14.44).
 - [x] Compilar el primer `.exe` (NSIS + MSI generados; falta probar en equipo destino).
 - [x] Reutilizar la SPA y el cliente API (`frontendDist: ../dist`, `VITE_API_BASE_URL`).
-- [x] SQLite local + sincronización (esquema espejo y plugin registrado; pendiente prueba en equipo).
+- [~] SQLite local + sincronización (esquema espejo y plugin registrados; falta validar el ciclo completo en un equipo destino).
 - [x] Impresión directa de reportes (botón «Imprimir» en el exportador PDF).
-- [ ] Actualizaciones automáticas (`tauri-plugin-updater`; requiere claves de firma).
-- [ ] Firma de código (Windows/macOS) si se distribuye.
-- [x] Empaquetado en CI (workflow `desktop.yml` para NSIS/MSI, AppImage/DEB y DMG).
+- [ ] Releases y actualizaciones firmadas por sistema operativo/arquitectura; el updater detecta versiones y pide confirmación antes de descargar/instalar, con notas, progreso real, «Más tarde», reintento y errores visibles.
+- [ ] Firma de código (Windows/macOS/Android/Linux) si se distribuye.
+- [~] Builds de escritorio en CI para NSIS/MSI, AppImage/DEB y DMG; hoy suben artefactos de Actions, no publican un release ni metadatos de actualización.
+- [ ] Completar publicación de releases inmutables: versión SemVer, notas, paquetes, firmas/metadatos, claves de CI y endpoint de cada canal.
+- [ ] Prueba de aceptación en el equipo destino: instalación, login por API, uso offline, sincronización al reconectar e impresión.
+- [ ] Usar `frontend/public/favicon.svg` como fuente de marca; regenerar y verificar los iconos nativos PNG/ICO/ICNS por sistema desde esa fuente.
 
 ---
 
@@ -134,22 +138,26 @@ firma de código. Ver §5 del documento de la fase.
 
 **Objetivo:** captura en campo con cámara y modo offline.
 
-- [ ] PWA instalable (manifest + service worker) como primer paso.
-- [ ] Evaluar **Capacitor** para acceso nativo.
-- [ ] Cámara para DNI, licencia, SOAT y unidad.
+- [ ] Decidir la estrategia móvil (PWA, Tauri Android o Capacitor) antes de añadir otro contenedor; hoy no hay PWA ni integración Capacitor.
+- [ ] Implementar la opción elegida; si no se requieren APIs nativas, comenzar por PWA instalable (manifest + service worker).
+- [ ] Para Android, agregar build/release de APK firmado y flujo que avise de una nueva versión, muestre notas y solicite confirmación de instalación; mantener `applicationId`, certificado y `versionCode` creciente.
+- [ ] Para PWA, avisar cuando el service worker detecte una versión nueva y pedir confirmación antes de recargar la app.
+- [~] Captura básica con selector de archivo/cámara en el portal del operario; hoy las fotos solo viven en el estado de la UI, falta persistirlas y asociarlas a documentos/unidad.
 - [ ] Compresión y almacenamiento local de imágenes.
-- [ ] SQLite/almacenamiento local y sincronización.
+- [~] IndexedDB/outbox y esquema SQLite están implementados para el núcleo; falta validar el flujo móvil/Android de almacenamiento y sincronización.
 - [ ] Notificaciones push.
-- [ ] Diseño mobile-first y accesibilidad táctil.
+- [~] Hay diseño responsive y reglas táctiles base; falta validar y completar los flujos en teléfonos y tabletas.
+- [ ] Validar en cada plataforma móvil el arranque frío/caliente, actualización aceptada/pospuesta, permisos, pérdida de red y conservación de datos.
 
 ---
 
 ## Fase 5 — Escala y operación
 
-- [ ] Observabilidad (logs estructurados, métricas, alertas).
-- [ ] Backups automáticos y restauración probada.
-- [ ] Migraciones con ventana de mantenimiento.
+- [~] Health check, logs de consola y auditoría de cambios existen; faltan logs estructurados, métricas y alertas operativas (incluidos errores de SMTP).
+- [~] Exportación/restauración manual JSON y SQL con pruebas; faltan backups automáticos, almacenamiento externo protegido y simulacros de restauración.
+- [~] Drizzle genera y aplica cambios de esquema; falta documentar y ensayar el procedimiento de despliegue, ventana de mantenimiento y rollback.
 - [ ] Pruebas de carga (k6/Artillery).
+- [~] Hay pantalla inicial con `favicon.svg`, carga diferida y estados de carga por vista; falta medir y optimizar arranque, imágenes, recursos, errores/reintentos y experiencia en red lenta.
 - [ ] Documentación de runbook e incidentes.
 - [ ] Auditoría de seguridad externa.
 
@@ -180,6 +188,8 @@ Ver [`DESPLIEGUE.md`](DESPLIEGUE.md).
 | Prioridad | Deuda | Impacto |
 | :---: | :--- | :--- |
 | 🔴 Alta | E2E (Playwright) de rutas/rotación y directorio; CI aún no ejecuta E2E | Regresiones |
+| 🟠 Media | La ejecución local reporta rechazo SMTP 535; validar credenciales de aplicación y envío real por entorno | Notificaciones no entregadas |
+| 🟡 Baja | `express-rate-limit` usa el export default deprecado; cambiar al export nombrado para quitar el warning de arranque | Compatibilidad futura |
 | 🟠 Media | `RoutesView.tsx` concentra ~1.900 líneas (dividir en componentes y hook) | Mantenibilidad |
 | 🟠 Media | Rutas y rotación no están en la caché offline | Uso en campo |
 | 🟠 Media | `backend/app.ts` todavía concentra el seed y el montaje | Mantenibilidad |
@@ -192,8 +202,8 @@ Ver [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
 ## Próximos 5 pasos concretos
 
-1. Probar el espejo SQLite del instalador en un equipo real y validar la impresión directa.
-2. Definir claves de firma y activar `tauri-plugin-updater` (actualizaciones automáticas).
-3. Cargar en producción las cuentas reales (secretaría, registrador, operarios) y limpiar los teléfonos marcador `XXXX`.
-4. Desplegar frontend en Vercel y API + BD en Railway/Supabase; correr `npm run smoke` contra el entorno.
-5. Evaluar multi-asociación (tenant) y PWA móvil (Fase 4).
+1. Implementar el ciclo de versiones/releases y el aviso con confirmación de actualización para los destinos priorizados; probar upgrade real desde una versión anterior.
+2. Separar y validar los builds/canales demo y producción; demo solo con datos sintéticos, API/base y claves distintas.
+3. Completar prueba de aceptación de escritorio y APK: instalación, login, SQLite/offline, reconexión, impresión y actualización sin pérdida de datos.
+4. Medir y mejorar pantallas de carga, recursos e imágenes con pruebas de red lenta/offline y tamaños 360/768/1440 px.
+5. Preparar operación de producción (SMTP válido, HTTPS, smoke test, backups protegidos/restaurables, monitoreo y runbook); decidir aparte si aplican multi-asociación e iOS.

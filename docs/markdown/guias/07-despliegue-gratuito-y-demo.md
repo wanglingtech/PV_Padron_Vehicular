@@ -17,12 +17,14 @@ son las variables de entorno y la base de datos.
 
 | Entorno | Para qué | Base de datos | Cuentas |
 | :--- | :--- | :--- | :--- |
-| **Local** | desarrollo y pruebas en tu PC | PostgreSQL local | tu admin (y demo si activas el seed) |
+| **Local** | desarrollo y pruebas en tu PC | PostgreSQL local exclusiva de desarrollo; tests usan `padron_vehicular_test` | admin local y datos sintéticos, nunca una copia de producción |
 | **Demo público** | portafolio, cualquiera puede entrar | Neon (proyecto demo) | cuentas demo |
 | **Real** | uso de la asociación | Neon (proyecto real) | admin real, sin demo |
 
 Regla de oro: **el demo nunca apunta a la base real**. Si alguien borra algo en
-el demo, solo se rompe el demo.
+el demo, solo se rompe el demo. La separación incluye base de datos, variables
+de entorno, API, cuentas, medios y canal de actualización; no basta con cambiar
+el nombre que se muestra en pantalla.
 
 ---
 
@@ -156,7 +158,42 @@ para entrar sin contraseña. Nunca lo actives en un despliegue público.
 
 ---
 
-## 5. Demo público con seguridad
+## 5. Reglas obligatorias para la demo del portafolio y la app real
+
+La demo pública usa únicamente datos sintéticos, escritos para demostración.
+No se deben copiar registros, backups, capturas, fotos, DNI, teléfonos,
+direcciones, pólizas ni credenciales de la asociación real a la demo, pruebas,
+releases públicos o capturas del portafolio.
+Identificar la demo como «DEMO — DATOS FICTICIOS» en la interfaz y las capturas;
+no generar datos de muestra que correspondan a una persona o empresa real.
+
+| Configuración | Demo del portafolio | Sistema real de la asociación |
+| :--- | :--- | :--- |
+| API y base de datos | Servicio y proyecto PostgreSQL exclusivos de demo | Servicio y proyecto PostgreSQL exclusivos de producción |
+| Datos de ejemplo | Sintéticos; se pueden reiniciar según la política del demo | `SEED_DEMO_DATA=false`; cuentas demo desactivadas/eliminadas |
+| Cuentas | Accesos publicados solo para el demo y con permisos limitados | Cuentas individuales reales y contraseñas privadas |
+| Variables y secretos | Secretos propios del proyecto demo | Secretos de producción; nunca reutilizar `.env` del demo |
+| API empaquetada | URL de la API demo, si se publica un instalador demostrativo | URL de la API real autorizada |
+| Releases/updater | Canal, endpoint y claves separados si se distribuye una app demo | Canal de producción controlado; no debe aceptar releases demo |
+
+Si demo y producción deben poder instalarse al mismo tiempo, definir desde antes
+del primer release identificadores nativos distintos (Tauri `identifier` /
+Android `applicationId`), directorios de datos separados y endpoints/llaves de
+actualización distintos. En Android se conserva el identificador y certificado
+de cada canal entre sus propias versiones y se incrementa su `versionCode`.
+No cambiar la identidad de una app ya distribuida para “separarla” después:
+puede impedir la actualización de instalaciones existentes. Si solo se ofrece
+demo en navegador, no hace falta generar un instalador demo.
+
+Los valores `VITE_API_BASE_URL` se incrustan en el frontend y no son secretos,
+pero determinan a qué sistema se conecta la app publicada. Validar la URL y el
+canal en el proceso de release; no crear un build público con la URL de
+producción real ni publicar las variables/artefactos secretos del servidor.
+Un updater no debe cruzar canales ni cambiar una instalación real por una demo.
+
+---
+
+## 6. Demo público con seguridad
 
 Si el enlace está en tu portafolio, cualquiera puede probarlo. Opciones, de
 menos a más riesgo:
@@ -195,7 +232,7 @@ otros documentos ni las reutilices en el entorno real.
 
 ---
 
-## 6. Límites del plan gratuito
+## 7. Límites del plan gratuito
 
 - **Render duerme** el servicio tras unos minutos sin tráfico. El primer acceso
   tarda en despertar; el programador de notificaciones **no corre dormido**.
@@ -207,7 +244,7 @@ otros documentos ni las reutilices en el entorno real.
 
 ---
 
-## 7. Comandos, uno por uno
+## 8. Comandos, uno por uno
 
 | Comando | Qué hace |
 | :--- | :--- |
@@ -223,7 +260,7 @@ otros documentos ni las reutilices en el entorno real.
 
 ---
 
-## 8. Verificación después de desplegar
+## 9. Verificación después de desplegar
 
 - [ ] `https://<servicio>.onrender.com/api/health` responde `ok`.
 - [ ] Puedes iniciar sesión con el usuario del entorno (admin real o demo).
@@ -233,10 +270,11 @@ otros documentos ni las reutilices en el entorno real.
 - [ ] En el demo, el envío de correo dice “modo simulación” (no envía).
 - [ ] En la consola de Render no aparece “cuentas de demostración activas”
       (en el entorno real).
+- [ ] Demo y real usan APIs, bases, cuentas y variables separadas; la demo solo contiene datos sintéticos.
 
 ---
 
-## 9. Problemas comunes
+## 10. Problemas comunes
 
 | Síntoma | Causa | Solución |
 | :--- | :--- | :--- |
@@ -250,7 +288,7 @@ otros documentos ni las reutilices en el entorno real.
 
 ---
 
-## 10. Escalar más adelante
+## 11. Escalar más adelante
 
 - **Más tráfico:** cambia el plan de Render/Neon. El código no cambia.
 - **Separar frontend y API:** Vercel para la interfaz, Render para la API,
