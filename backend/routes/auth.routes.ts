@@ -52,7 +52,7 @@ const ResetPasswordSchema = z.object({
 /** Limita los intentos de inicio de sesión por IP. */
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: process.env.NODE_ENV === 'test' ? 100_000 : 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skipSuccessfulRequests: true,

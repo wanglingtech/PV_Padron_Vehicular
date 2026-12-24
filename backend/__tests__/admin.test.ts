@@ -21,8 +21,8 @@ const TEMP_ADMIN_EMAIL = 'admin.temporal@transporte.pe';
 
 describe('Administración de cuentas', () => {
   beforeAll(async () => {
-    // El seed de la app deja las cuentas demo disponibles en la base de pruebas.
-    await findDemoAccounts();
+    await removeDemoAccounts();
+    await seedDemoUsers();
   });
 
   afterAll(async () => {

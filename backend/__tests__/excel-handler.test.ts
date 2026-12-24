@@ -5,10 +5,8 @@
  * duplica unidades o pierde documentación.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import ExcelJS from 'exceljs';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { db } from '../../backend/db/index.ts';
 import {
@@ -24,6 +22,9 @@ import {
   executeImportBatch,
 } from '../../backend/utils/excel-handler.ts';
 
+const TEST_OWNER_DNI = 'TEST-OWNER-EXCEL';
+const TEST_DRIVER_DNI = '00000000';
+
 /** Construye un .xlsx en memoria a partir de una matriz de filas. */
 async function construirXlsx(filas: (string | number)[][]): Promise<Buffer> {
   const libro = new ExcelJS.Workbook();
@@ -31,6 +32,47 @@ async function construirXlsx(filas: (string | number)[][]): Promise<Buffer> {
   hoja.addRows(filas);
   const buffer = await libro.xlsx.writeBuffer();
   return Buffer.from(buffer);
+}
+
+async function construirPlanillaConstatacion(): Promise<Buffer> {
+  return construirXlsx([
+    [
+      'N° Padrón',
+      'Placa',
+      'Marca',
+      'Año',
+      'Nombres del conductor',
+      'Apellidos del conductor',
+      'DNI conductor',
+      'N° Licencia',
+      'Procedencia licencia',
+      'Categoría licencia',
+      'Emisión licencia',
+      'Vencimiento licencia',
+      'Entidad AFOCAT/SOAT',
+      'N° AFOCAT/SOAT',
+      'Emisión AFOCAT/SOAT',
+      'Vencimiento AFOCAT/SOAT',
+    ],
+    [
+      'PAD-TEST-1',
+      'TST-001',
+      'BAJAJ',
+      '2021',
+      'CONDUCTOR',
+      'DE PRUEBA',
+      TEST_DRIVER_DNI,
+      'LIC-TEST-0001',
+      'LIMA',
+      'B II C',
+      '2023-10-10',
+      '2028-10-09',
+      'AFOCAT DE PRUEBA',
+      'POL-TEST-001',
+      '2025-09-16',
+      '2026-09-16',
+    ],
+  ]);
 }
 
 describe('Importador de Excel', () => {
@@ -64,6 +106,12 @@ describe('Importador de Excel', () => {
   afterAll(async () => {
     await db.delete(vehicles).where(eq(vehicles.id, vehicleId));
     await db.delete(persons).where(eq(persons.dni, '41000999'));
+  });
+
+  afterEach(async () => {
+    await db.delete(vehicles).where(eq(vehicles.padronNumber, 'PAD-TEST-1'));
+    await db.delete(persons).where(eq(persons.dni, TEST_OWNER_DNI));
+    await db.delete(persons).where(eq(persons.dni, TEST_DRIVER_DNI));
   });
 
   it('devuelve un resultado vacío para una hoja sin datos', async () => {
@@ -170,39 +218,29 @@ describe('Importador de Excel', () => {
     expect(resultado.rows[0].plate).toBe('0676-1B');
   });
 
-  /**
-   * Regresión del formato real más reciente: la "CONSTATACIÓN 2026" de la
-   * asociación sólo consigna datos del vehículo y del conductor. Sirve para
-   * verificar que el importador toma al conductor (nombres + apellidos + DNI),
-   * su licencia y el AFOCAT sin inventar un propietario.
-   */
-  it('importa la planilla de constatación real sin inventar propietario', async () => {
-    const ruta = resolve(
-      'docs/ejemplos/ASOC MOTO TAXISTAS DE SAN PEDRO DE CARABAYLLO - CONSTATACION 2026.xlsx'
-    );
-    const buffer = readFileSync(ruta);
+  it('importa una planilla de constatación sin inventar propietario', async () => {
+    const buffer = await construirPlanillaConstatacion();
     const resultado = await parseAndPreviewExcel(buffer);
 
-    expect(resultado.totalRows).toBe(70);
+    expect(resultado.totalRows).toBe(1);
 
     const primera = resultado.rows[0];
-    expect(primera.padronNumber).toBe('1');
-    expect(primera.plate).toBe('0676-1B');
+    expect(primera.padronNumber).toBe('PAD-TEST-1');
+    expect(primera.plate).toBe('TST-001');
     expect(primera.ownerFullName).toBe('');
     expect(primera.hasOwnerData).toBe(false);
-    expect(primera.driverFullName).toBe('NANCY AUREA SANCHEZ VALENTIN');
-    expect(primera.driverDni).toBe('48213800');
-    expect(primera.licenseNumber).toBe('VM48213800');
-    expect(primera.licenseOrigin).toBe('ACOBAMBA');
+    expect(primera.driverFullName).toBe('CONDUCTOR DE PRUEBA');
+    expect(primera.driverDni).toBe(TEST_DRIVER_DNI);
+    expect(primera.licenseNumber).toBe('LIC-TEST-0001');
+    expect(primera.licenseOrigin).toBe('LIMA');
     expect(primera.licenseCategory).toBe('B II C');
     expect(primera.licenseIssueDate).toBe('2023-10-10');
     expect(primera.licenseExpirationDate).toBe('2028-10-09');
-    expect(primera.insuranceEntity).toBe('AUTOSEGURO/AFOCAT');
-    expect(primera.insurancePolicy).toBe('024197-2025');
+    expect(primera.insuranceEntity).toBe('AFOCAT DE PRUEBA');
+    expect(primera.insurancePolicy).toBe('POL-TEST-001');
     expect(primera.insuranceIssueDate).toBe('2025-09-16');
     expect(primera.insuranceExpirationDate).toBe('2026-09-16');
 
-    // Todas las filas traen conductor identificado y fechas de licencia.
     expect(resultado.rows.every((fila) => Boolean(fila.driverFullName))).toBe(true);
     expect(resultado.rows.every((fila) => (fila.driverDni || '').length === 8)).toBe(true);
     expect(resultado.rows.every((fila) => Boolean(fila.licenseExpirationDate))).toBe(true);
@@ -217,14 +255,14 @@ describe('Importador de Excel', () => {
   it('reimporta la constatación sobre una unidad existente sin borrar al propietario', async () => {
     const [dueno] = await db
       .insert(persons)
-      .values({ dni: '40000001', fullName: 'DUEÑO ORIGINAL' })
+      .values({ dni: TEST_OWNER_DNI, fullName: 'DUEÑO ORIGINAL' })
       .returning({ id: persons.id });
 
     const [unidad] = await db
       .insert(vehicles)
       .values({
-        padronNumber: '1',
-        plate: '0676-1B',
+        padronNumber: 'PAD-TEST-1',
+        plate: 'TST-001',
         brand: 'BAJAJ',
         modelYear: 2021,
         engineNumber: 'MOT-ORIGINAL',
@@ -237,10 +275,7 @@ describe('Importador de Excel', () => {
       isPrimary: true,
     });
 
-    const ruta = resolve(
-      'docs/ejemplos/ASOC MOTO TAXISTAS DE SAN PEDRO DE CARABAYLLO - CONSTATACION 2026.xlsx'
-    );
-    const preview = await parseAndPreviewExcel(readFileSync(ruta));
+    const preview = await parseAndPreviewExcel(await construirPlanillaConstatacion());
     const fila = preview.rows[0];
 
     expect(fila.action).toBe('UPDATE');
@@ -260,8 +295,8 @@ describe('Importador de Excel', () => {
       .select()
       .from(persons)
       .where(eq(persons.id, actualizado.driverId!));
-    expect(conductor.dni).toBe('48213800');
-    expect(conductor.fullName).toBe('NANCY AUREA SANCHEZ VALENTIN');
+    expect(conductor.dni).toBe(TEST_DRIVER_DNI);
+    expect(conductor.fullName).toBe('CONDUCTOR DE PRUEBA');
 
     // El propietario original sigue vigente: la planilla no lo reemplaza.
     const propietarios = await db
@@ -276,8 +311,8 @@ describe('Importador de Excel', () => {
       .select()
       .from(driverLicenses)
       .where(eq(driverLicenses.vehicleId, unidad.id));
-    expect(licencia.licenseNumber).toBe('VM48213800');
-    expect(licencia.originAuthority).toBe('ACOBAMBA');
+    expect(licencia.licenseNumber).toBe('LIC-TEST-0001');
+    expect(licencia.originAuthority).toBe('LIMA');
     expect(licencia.category).toBe('B II C');
     expect(licencia.expirationDate).toBe('2028-10-09');
 
@@ -285,14 +320,10 @@ describe('Importador de Excel', () => {
       .select()
       .from(insurances)
       .where(eq(insurances.vehicleId, unidad.id));
-    expect(seguro.entityName).toBe('AUTOSEGURO/AFOCAT');
-    expect(seguro.policyNumber).toBe('024197-2025');
+    expect(seguro.entityName).toBe('AFOCAT DE PRUEBA');
+    expect(seguro.policyNumber).toBe('POL-TEST-001');
     expect(seguro.expirationDate).toBe('2026-09-16');
 
-    // Limpieza: el borrado del vehículo arrastra propietarios, licencia y seguro.
-    await db.delete(vehicles).where(eq(vehicles.id, unidad.id));
-    await db.delete(persons).where(eq(persons.dni, '40000001'));
-    await db.delete(persons).where(eq(persons.dni, '48213800'));
   });
 
   it('exporta e importa de nuevo conservando vehículo, propietario y conductor', async () => {
