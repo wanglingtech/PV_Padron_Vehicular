@@ -2,7 +2,7 @@
 
 ## Guía Rápida para el Administrador
 1. **Inicio de Sesión**:
-   - Ingrese con `admin@transporte.pe` o use el botón "Demo Admin".
+   - En una instalación real, ingrese con la cuenta individual creada por el administrador. No use cuentas demo.
    - Tendrá acceso a las 5 categorías del menú lateral: Operaciones & Flota, Personal & Conductores, Control Documentario, Portal del Operario y Administración.
 2. **Descargar o imprimir Reportes en PDF**:
    - En cada sección (Padrón, Personas, Vencimientos, Curso Vial), presione el botón **"Descargar PDF"** para obtener el documento oficial con membrete institucional, fecha y numeración de página.
@@ -31,12 +31,11 @@
 
 ## Guía Rápida para el Operario / Chofer
 1. **Inicio de Sesión**:
-   - Ingrese con `operador@transporte.pe` o use el botón "Demo Operario".
+   - En una instalación real, use la cuenta individual que la administración le haya asignado. Las cuentas demo, si están habilitadas, solo corresponden a un entorno aislado con datos ficticios.
 2. **Portal del Operario**:
-   - Seleccione su unidad en el selector superior.
-   - Verifique en **"Control de Fechas"** cuántos días le quedan para renovar su AFOCAT, Licencia o Revisión Técnica.
-   - En **"Captura de Fotos en Vivo"**, presione **"Tomar Foto DNI"**, **"Tomar Licencia"** o **"Foto Moto"** para activar la cámara de su dispositivo y adjuntar su documento al instante.
+   - La vista actual es un prototipo y no debe usarse para registrar información real: muestra datos/fotos de ejemplo, no limita de forma demostrada la unidad al padrón asignado y el botón de guardado no persiste cambios.
+   - El control de imagen solo abre un selector de archivos; en algunos móviles el navegador puede ofrecer la cámara, pero no hay captura webcam garantizada ni almacenamiento. No cargue DNI, licencias ni otros documentos reales en esta versión.
 3. **Mi ruta y rotación**:
-   - Abra **Rutas & Rotación** (solo lectura para el operario).
+   - Cuando la administración habilite el acceso correspondiente, abra **Rutas & Rotación** (solo lectura para el operario).
    - En **"Tu asignación"** verá la ruta, el grupo, los días y el horario que le corresponden en la semana actual.
    - Las rutas y la rotación las define la administración; el operario no puede modificarlas.

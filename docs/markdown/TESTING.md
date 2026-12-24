@@ -9,7 +9,7 @@ npm run test:coverage # suite con informe de cobertura
 npm run test:e2e      # flujos E2E con Playwright
 ```
 
-Estado actual: **305 pruebas en 24 archivos** (Vitest + Supertest) y **10 flujos E2E** (Playwright), todo en verde.
+Último estado documentado: **305 pruebas en 24 archivos** (Vitest + Supertest) y **10 flujos E2E** (Playwright). Esto no significa cobertura funcional completa ni aceptación de producción; el Portal del Operario, acceso por unidad, adjuntos/cámara, actualizaciones y dispositivos reales siguen pendientes.
 
 ---
 
@@ -73,7 +73,7 @@ npm run test:e2e               # E2E en el puerto 3100 (no toca la base real)
 | `write-routes.happy-path.test.ts` | Camino feliz de las rutas de escritura principales. |
 | `validation.test.ts` | Esquemas Zod y mensajes de error en español. |
 | `date-utils.test.ts` | Semáforo de vencimientos y estado documental del vehículo. |
-| `excel-handler.test.ts` | Previsualización, clasificación, conflictos, planilla real de constatación (conductor y licencia) y exportación con ExcelJS. |
+| `excel-handler.test.ts` | Previsualización, clasificación, conflictos, fixtures sintéticos con forma de planilla de constatación (conductor y licencia) y exportación con ExcelJS. No incluye datos reales de la asociación. |
 | `upload.service.test.ts` | Tipo, tamaño, nombre seguro y firma binaria de los archivos subidos. |
 | `ai-document.test.ts` | Validación de documentos para IA y diagnóstico de filas extraídas de PDF. |
 | `backup-service.test.ts` | Exportación y restauración de la base. |
@@ -103,6 +103,9 @@ Total: **305 pruebas**.
 
 ### Pruebas E2E pendientes
 
+- Acceso a vehículos: anónimo/autenticado, rol, padrón asignado/no asignado, listado y consulta directa por ID.
+- Portal del Operario: unidad permitida, datos sin fixtures, guardar/recargar, errores de servidor, estados de carga y notificación solo después de persistencia.
+- Adjuntos/cámara: archivo inválido/grande, cancelación, permiso denegado, captura en navegador de escritorio y móvil, persistencia, descarga autorizada y eliminación.
 - Alta/edición de rutas con mapa y asignación de ruta a una unidad.
 - Creación de grupo, integrantes y rotación semanal.
 - Directorio WhatsApp: agregar número y deshabilitar contacto sin teléfono.
@@ -126,6 +129,15 @@ npm run test:e2e                # puerto 3100, base padron_vehicular_test
 El `webServer` de Playwright **nunca** reutiliza un servidor existente: así el E2E
 no puede escribir en la base real del puerto 3000. Usa `DISABLE_HMR=true` para no
 chocar con el WebSocket de HMR del `npm run dev`.
+
+### Pruebas de aceptación aún no cubiertas por el E2E actual
+
+- Tauri instalado en Windows/Linux/macOS que se declaren soportados: login, permisos WebView, persistencia SQLite, impresora, corte/reconexión y actualización desde una versión anterior.
+- Android físico: APK firmado, upgrade conservando datos, permisos y cámara, orientación, offline, cierre forzado y sincronización.
+- Demo y producción: comprobar en cada artefacto la URL/API, base de datos, datos sintéticos, cuentas, identificador nativo y canal de actualizaciones correctos.
+- Operación: restaurar backups en entorno aislado, verificar SMTP real, HTTPS, alertas, lentitud, error y recuperación.
+
+Un build, una prueba responsive en navegador o un `cargo check` no sustituyen estas pruebas de aceptación en hardware/entornos destino.
 
 ---
 

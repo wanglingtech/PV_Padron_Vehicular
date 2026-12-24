@@ -63,6 +63,7 @@ Documento técnico del modelo de seguridad actual, riesgos conocidos y plan de e
 | 14 | Subida de archivos maliciosos | 🟠 Alta | ✅ Corregido: tipo, tamaño, nombre seguro y firma binaria. |
 | 15 | XSS por URLs de multimedia | 🟠 Alta | ✅ Corregido: solo se aceptan `http`/`https`. |
 | 16 | Fuerza bruta sobre restablecimiento | 🟠 Media | ✅ Corregido: 5 solicitudes/hora y respuesta genérica. |
+| 17 | Lectura completa del padrón sin autenticación ni alcance por unidad | 🔴 Crítica | Abierto: `GET /api/vehicles` y `GET /api/vehicles/:id` no montan `requireAuth` ni aplican filtro de `assignedPadron`; definir contrato público y restringir datos/consultas antes de producción. |
 
 ---
 
@@ -118,6 +119,10 @@ Nunca versionar `.env`, dumps, backups ni bases SQLite.
 - [ ] HTTPS obligatorio.
 - [x] Cabeceras de seguridad.
 - [x] `npm audit` sin vulnerabilidades altas ni críticas.
+- [ ] Cerrar lecturas de vehículos: autenticar o exponer solo una vista pública con campos mínimos; aplicar autorización por entidad y verificar listados y acceso directo por ID con pruebas negativas.
+- [ ] Separar demo/producción en código y despliegues; verificar que builds reales no incluyan fixtures personales de muestra y que cada canal use sus propios datos, claves e identificador.
+- [ ] Definir, implementar y probar almacenamiento privado de adjuntos, acceso por rol/unidad, retención/eliminación y auditoría.
+- [ ] Probar permisos y cámara/selector en cada WebView/navegador soportado; denegar permiso no debe bloquear el resto del sistema.
 - [ ] Backups cifrados y restauración probada.
 - [ ] Logs sin datos sensibles.
 - [ ] Revisión de permisos de base de datos (usuario de app con privilegios mínimos).

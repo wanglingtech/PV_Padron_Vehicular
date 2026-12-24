@@ -14,7 +14,7 @@ Permite mantener un padrón depurado, gestionar propietarios y conductores, cont
   <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black" />
 </p>
 
-> ✅ **Estado del proyecto:** Fase 1 completada y Fase 2 cerrada en su base. Autenticación real con argon2id, JWT firmado y cookie `HttpOnly`; RBAC en servidor; **305 pruebas automatizadas**; E2E con Playwright; auditoría con axe-core; `npm audit` sin vulnerabilidades altas ni críticas. Rutas configurables con mapa, grupos de conductores y rotación semanal; importación/exportación Excel verificada con la planilla real de constatación 2026; caché offline, cola automática y conflictos last-write-wins; contenedor de escritorio Tauri con SQLite e impresión directa. Listo para uso real con datos de la asociación.
+> **Estado del proyecto:** núcleo web implementado: autenticación con argon2id/JWT/cookie `HttpOnly`, permisos por módulo, módulos de padrón y gestión, pruebas automatizadas, rutas/rotación, importación/exportación, caché/cola offline y contenedor Tauri de escritorio. **Aún no está listo para cargar datos reales de la asociación.** La Fase 1 sigue abierta: las lecturas del padrón requieren cierre de autenticación/alcance por unidad; el Portal del Operario contiene datos ficticios y un guardado no persistente; no existe aún el ciclo persistente de fotos/documentos; los canales demo/real y releases/actualizaciones necesitan implementación y aceptación. El detalle, estado y criterios de salida están en [`docs/markdown/ROADMAP.md`](docs/markdown/ROADMAP.md).
 
 ---
 
@@ -52,7 +52,7 @@ El sistema resuelve el ciclo de vida completo de una unidad de transporte:
 5. **Baja / retiro** de unidades con motivo, fecha y usuario responsable.
 6. **Auditoría** de cada cambio sobre los datos.
 
-Además incluye un **portal institucional** (cartelera, comunicados y agenda), un **portal del operario** con captura de fotos en vivo y módulos de **importación/exportación** en PDF y Excel.
+Además incluye un **portal institucional** (cartelera, comunicados y agenda), un **prototipo del portal del operario** y módulos de **importación/exportación** en PDF y Excel. La cámara en vivo y la persistencia de fotos del operario aún no están implementadas.
 
 ---
 
@@ -106,7 +106,7 @@ Ver [`docs/prototipos/README.md`](docs/prototipos/README.md).
 | **Rutas & Rotación** | Circuitos con trazado real, paraderos, grupos de conductores y rotación semanal. | Lectura / Escritura |
 | **Alertas de vencimiento** | SOAT/AFOCAT, CITV, licencias y cursos con semaforización. | Lectura / Escritura |
 | **Importar / Exportar** | Importación idempotente desde Excel/PDF y exportación de reportes. | Escritura |
-| **Portal del operario** | Vista de “mi unidad” y captura de fotos en vivo. | Escritura |
+| **Portal del operario** | Vista preliminar de unidad; la selección de imagen no persiste y no es una captura webcam funcional. | Pendiente de completar |
 | **Gestión del portal** | CRUD de publicaciones, eventos y orden del carrusel. | Escritura |
 | **Backup & migración** | Exportación JSON/SQL y restauración de la base de datos. | Escritura |
 | **Historial de auditoría** | Bitácora inmutable de cambios por entidad y usuario. | Lectura |
@@ -116,6 +116,8 @@ Ver [`docs/prototipos/README.md`](docs/prototipos/README.md).
 ### Distribución por roles
 
 `admin`, `developer` (programador/soporte) y `gerente` acceden a **todos** los módulos. El resto de roles solo ve su módulo propio y las lecturas relacionadas:
+
+> Esta es la matriz de módulos prevista en la interfaz; no acredita aislamiento por registro. Antes de usar datos reales se debe verificar y aplicar autorización de servidor por usuario/unidad, incluido el acceso directo a cada vehículo.
 
 | Rol | Módulo propio (escritura) | Lecturas relacionadas |
 | :--- | :--- | :--- |
@@ -464,10 +466,11 @@ El plan por fases (web, escritorio, móvil, offline y SQLite) está en [`docs/ma
 | :--- | :--- |
 | **0. Base** | Repositorio, documentación, CI y despliegue web. |
 | **1. Web estable** | Autenticación real, RBAC en servidor, pruebas y accesibilidad. ✅ |
-| **2. Offline** | Caché IndexedDB, cola automática, conflictos y espejo SQLite. ✅ (base) |
-| **3. Escritorio** | Tauri v2, SQLite local, impresión directa y CI de instaladores. 🚧 |
-| **4. Móvil** | Capacitor / PWA con cámara y almacenamiento local. |
-| **5. Escala** | Observabilidad, backups automáticos y multi-asociación. |
+| **1. Web estable** | Núcleo implementado; pendiente cerrar acceso a datos por entidad, Portal del Operario y aceptación de producción. 🚧 |
+| **2. Offline** | Caché IndexedDB, cola automática, conflictos y espejo SQLite implementados en parte; adjuntos y aceptación en dispositivo pendientes. 🚧 |
+| **3. Escritorio** | Tauri v2 e instaladores generados; firma, publicación, actualizaciones y prueba en equipo destino pendientes. 🚧 |
+| **4. Móvil** | Estrategia, APK/PWA, cámara y aceptación en dispositivos pendientes. |
+| **5. Operación** | Monitoreo, backups probados, seguridad y salida a producción pendientes. |
 
 ---
 

@@ -8,7 +8,7 @@ Permite a la asociación de transportistas y a las autoridades municipales:
 - Administrar el directorio de propietarios y conductores, reconociendo múltiples titulares o choferes con fechas de vigencia.
 - Fiscalizar los vencimientos críticos de documentación obligatoria (AFOCAT/SOAT, CITV - Inspección Técnica, Licencia de Conducir Clase B-II-C, y Curso Anual de Educación Vial).
 - Gestionar reasignaciones e intercambios transaccionales seguros de números de padrón entre unidades sin alterar los identificadores internos (`vehicle.id`).
-- Permitir a los operarios/conductores capturar fotografías en vivo con su cámara móvil (DNI, Licencia, AFOCAT y moto) y controlar sus fechas de renovación.
+- **Objetivo pendiente:** permitir a operarios/conductores capturar o seleccionar fotografías (DNI, licencia, AFOCAT y vehículo), almacenarlas de forma persistente y autorizada, y controlar fechas de renovación. La implementación actual es una vista de prototipo: no ofrece webcam en vivo ni persistencia del archivo.
 
 ### Arquitectura de despliegue actual
 
@@ -32,6 +32,8 @@ La decisión de mantener esta arquitectura y los pasos para migrar a repositorio
 | **Importación / Exportación Excel** | Diagnóstico y Ejecución Idempotente | No Permitido |
 | **Historial de Auditoría Inmutable** | Auditoría Completa | No Permitido |
 | **Configuración Institucional** | Configuración de Empresa y Logo | No Permitido |
+
+> Esta matriz describe el comportamiento deseado por módulo, no certifica el control por registro. En el código actual las rutas `GET /api/vehicles` y `GET /api/vehicles/:id` no montan `requireAuth` ni filtran por unidad asignada. Hasta resolverlo y probar acceso directo por ID, no usar el padrón con datos personales reales ni asumir que el operario queda aislado a su unidad.
 
 ---
 
