@@ -36,7 +36,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        // Cámara simulada y permiso automático: permite probar de verdad el
+        // flujo getUserMedia → captura → compresión → subida en CI sin hardware.
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        },
+      },
     },
   ],
 
@@ -55,6 +63,13 @@ export default defineConfig({
           SEED_DEMO_DATA: 'true',
           AUTH_DEV_MODE: 'true',
           JWT_SECRET: 'e2e-only-secret-at-least-32-characters-long',
+          // Los E2E nunca deben enviar correos reales ni usar el SMTP local.
+          SMTP_HOST: '',
+          SMTP_PORT: '',
+          SMTP_USER: '',
+          SMTP_PASSWORD: '',
+          SMTP_FROM: '',
+          NOTIFICATION_RECIPIENTS: '',
           // Evita chocar con el WebSocket de HMR del `npm run dev` del puerto 3000.
           DISABLE_HMR: 'true',
         },

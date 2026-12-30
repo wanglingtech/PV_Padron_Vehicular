@@ -14,6 +14,13 @@ import {
   BackupRestoreResult,
   ContactItem,
   ContactsResponse,
+  OperatorAttachmentContent,
+  OperatorAttachmentMeta,
+  OperatorAttachmentUploadPayload,
+  OperatorAttachmentUploadResponse,
+  OperatorUnitResponse,
+  OperatorUnitUpdatePayload,
+  OperatorUnitUpdateResponse,
 } from '../types/index.ts';
 import type {
   AssignedRoute,
@@ -182,6 +189,75 @@ class ApiService {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Error al consultar vehículo' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  // Portal del Operario: ficha real y adjuntos privados
+  async getOperatorUnit(padronNumber?: string): Promise<OperatorUnitResponse> {
+    const query = padronNumber ? `?padronNumber=${encodeURIComponent(padronNumber)}` : '';
+    const res = await apiFetch(`/api/operator/unit${query}`, {
+      headers: this.getHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudo cargar la ficha de la unidad' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  async updateOperatorUnit(data: OperatorUnitUpdatePayload): Promise<OperatorUnitUpdateResponse> {
+    const res = await apiFetch('/api/operator/unit', {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudo guardar la ficha de la unidad' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  async uploadOperatorAttachment(
+    data: OperatorAttachmentUploadPayload
+  ): Promise<OperatorAttachmentUploadResponse> {
+    const res = await apiFetch('/api/operator/attachments', {
+      method: 'POST',
+      headers: this.getHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudo guardar el adjunto' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  async getOperatorAttachment(id: number): Promise<OperatorAttachmentContent> {
+    const res = await apiFetch(`/api/operator/attachments/${id}`, {
+      headers: this.getHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudo cargar el adjunto' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  async deleteOperatorAttachment(id: number): Promise<{ success: boolean; id: number }> {
+    const res = await apiFetch(`/api/operator/attachments/${id}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudo eliminar el adjunto' }));
       throw new Error(err.error);
     }
     return res.json();

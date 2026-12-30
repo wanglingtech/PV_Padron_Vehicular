@@ -224,6 +224,190 @@ test.describe('Importación de Excel', () => {
   });
 });
 
+test.describe('Portal del Operario', () => {
+  // El primer módulo lazy puede tardar en compilarse en frío (Vite dev).
+  test.setTimeout(120_000);
+
+  /** PNG 1x1 válido para subir como archivo en las pruebas reales. */
+  const PNG_1X1 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  test('el operario sube una foto, guarda su ficha y todo persiste tras recargar', async ({
+    page,
+  }) => {
+    const sello = Date.now().toString().slice(-6);
+    const placa = `E2${sello.slice(-5)}`;
+    const marca = `HONDA ${sello}`;
+    const conductor = `CONDUCTOR E2E ${sello}`;
+    const dni = `9${sello}01`;
+
+    // 1. El administrador asegura que exista la unidad asignada al operario demo (PAD-004).
+    await iniciarSesion(page);
+    await esperarSidebar(page);
+    const alta = await page.evaluate(
+      async (payload) => {
+        const res = await fetch('/api/vehicles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        return { status: res.status, body: await res.text() };
+      },
+      { padronNumber: 'PAD-004', plate: placa, brand: 'HONDA', modelYear: 2022 }
+    );
+    // 201 = creada; 400/409 = ya existía de una ejecución anterior.
+    expect([201, 400, 409], `Alta PAD-004: ${alta.body}`).toContain(alta.status);
+
+    // 2. Cierra la sesión del administrador e ingresa como operario.
+    await page.evaluate(() =>
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+    );
+    await page.reload();
+    await iniciarSesion(page, OPERADOR);
+    await esperarSidebar(page);
+
+    // 3. Abre el Portal del Operario: ve su unidad asignada y no puede elegir otras.
+    await page.getByRole('button', { name: 'Mi Unidad & Fotos en Vivo' }).click();
+    await expect(page.getByRole('heading', { name: /Portal del Operario/ })).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(page.getByText('Unidad asignada: PAD-004')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('combobox', { name: 'Seleccionar unidad' })).toHaveCount(0);
+
+    // 4. Las fechas se muestran solo a partir de lo que devuelve el backend.
+    await expect(page.getByTestId('procedure-afocat')).toBeVisible();
+
+    // 5. Sube una imagen real: se comprime, se previsualiza y se guarda en el servidor.
+    const nombreArchivo = `dni-e2e-${sello}.png`;
+    const [selectorArchivo] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Elegir archivo' }).first().click(),
+    ]);
+    await selectorArchivo.setFiles({
+      name: nombreArchivo,
+      mimeType: 'image/png',
+      buffer: Buffer.from(PNG_1X1, 'base64'),
+    });
+    const dialogoPrevia = page.getByRole('dialog', {
+      name: 'Previsualizar adjunto antes de guardar',
+    });
+    await expect(dialogoPrevia).toBeVisible({ timeout: 15_000 });
+    await expect(dialogoPrevia.getByText(/JPG comprimido/)).toBeVisible();
+    await dialogoPrevia.getByRole('button', { name: 'Guardar adjunto' }).click();
+
+    await expect(page.getByText('Adjunto guardado correctamente.')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(
+      page.getByRole('button', { name: 'Eliminar DNI Frontal' }).first()
+    ).toBeVisible();
+
+    // 6. Edita la ficha, confirma y comprueba que el backend confirmó el guardado.
+    await page.getByLabel('Marca y Modelo').fill(marca);
+    await page.getByLabel('Conductor Asignado').fill(conductor);
+    await page.getByLabel('DNI del Conductor').fill(dni);
+    await page.getByRole('button', { name: /Guardar y Notificar a la Administración/ }).click();
+
+    await expect(page.getByText('¿Guardar cambios de la unidad?')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Sí, guardar cambios' }).click();
+    await expect(page.getByText(/Ficha actualizada/).first()).toBeVisible({ timeout: 15_000 });
+
+    // 7. Recarga completa: los datos y el adjunto vienen del servidor, no de estado React.
+    await page.reload();
+    await esperarSidebar(page);
+    await page.getByRole('button', { name: 'Mi Unidad & Fotos en Vivo' }).click();
+    await expect(page.getByLabel('Marca y Modelo')).toHaveValue(marca, { timeout: 20_000 });
+    await expect(page.getByLabel('Conductor Asignado')).toHaveValue(conductor);
+    await expect(page.getByLabel('DNI del Conductor')).toHaveValue(dni);
+    await expect(
+      page.getByRole('button', { name: 'Eliminar DNI Frontal' }).first()
+    ).toBeVisible();
+
+    // 8. Elimina el adjunto recién subido para no dejar basura entre ejecuciones.
+    await page.getByRole('button', { name: 'Eliminar DNI Frontal' }).first().click();
+    await expect(page.getByText('¿Eliminar adjunto?')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Sí, eliminar adjunto' }).click();
+    await expect(page.getByText('Adjunto eliminado correctamente.')).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
+  test('captura una foto con la cámara en vivo (getUserMedia), la previsualiza y la guarda', async ({
+    page,
+  }) => {
+    await iniciarSesion(page, OPERADOR);
+    await esperarSidebar(page);
+    await page.getByRole('button', { name: 'Mi Unidad & Fotos en Vivo' }).click();
+    await expect(page.getByText('Unidad asignada: PAD-004')).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole('button', { name: 'Tomar foto' }).first().click();
+    const dialogoCamara = page.getByRole('dialog', { name: /Cámara para DNI Frontal/ });
+    await expect(dialogoCamara).toBeVisible();
+
+    // Chromium con dispositivo simulado: el video real de getUserMedia queda listo.
+    const botonCapturar = dialogoCamara.getByRole('button', { name: 'Capturar foto' });
+    await expect(botonCapturar).toBeEnabled({ timeout: 20_000 });
+    await botonCapturar.click();
+
+    const previa = page.getByRole('dialog', {
+      name: 'Previsualizar adjunto antes de guardar',
+    });
+    await expect(previa).toBeVisible({ timeout: 20_000 });
+    await expect(previa.getByText(/JPG comprimido/)).toBeVisible();
+    await expect(
+      previa.getByRole('img', { name: 'DNI Frontal' })
+    ).toBeVisible();
+    await previa.getByRole('button', { name: 'Guardar adjunto' }).click();
+
+    await expect(page.getByText('Adjunto guardado correctamente.')).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Limpia el adjunto recién creado (es el primero de la galería).
+    await page.getByRole('button', { name: 'Eliminar DNI Frontal' }).first().click();
+    await expect(page.getByText('¿Eliminar adjunto?')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Sí, eliminar adjunto' }).click();
+    await expect(page.getByText('Adjunto eliminado correctamente.')).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
+  test('si la cámara es rechazada, muestra el motivo real y permite elegir archivo', async ({
+    page,
+  }) => {
+    // Simula que el navegador deniega el permiso de cámara (NotAllowedError).
+    await page.addInitScript(() => {
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.getUserMedia = () =>
+          Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      }
+    });
+
+    await iniciarSesion(page, OPERADOR);
+    await esperarSidebar(page);
+    await page.getByRole('button', { name: 'Mi Unidad & Fotos en Vivo' }).click();
+    await expect(page.getByText('Unidad asignada: PAD-004')).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole('button', { name: 'Tomar foto' }).first().click();
+    const dialogoCamara = page.getByRole('dialog', { name: /Cámara para DNI Frontal/ });
+    await expect(dialogoCamara).toBeVisible();
+
+    await expect(dialogoCamara.getByRole('alert')).toContainText(
+      'Permiso de cámara denegado',
+      { timeout: 10_000 }
+    );
+
+    // El respaldo "Elegir archivo" cierra la cámara y abre el selector real.
+    const [selectorArchivo] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      dialogoCamara.getByRole('button', { name: 'Elegir archivo' }).first().click(),
+    ]);
+    await expect(dialogoCamara).toHaveCount(0);
+    await selectorArchivo.setFiles([]);
+  });
+});
+
 test.describe('Control de acceso por rol', () => {
   test('el operario no puede gestionar los usuarios', async ({ page }) => {
     await iniciarSesion(page, OPERADOR);

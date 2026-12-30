@@ -496,3 +496,85 @@ export interface ContactsResponse {
   totalPages: number;
   rolesSummary: Record<string, number>;
 }
+
+// ---------------------------------------------------------------------------
+// Portal del Operario
+// ---------------------------------------------------------------------------
+
+export type OperatorAttachmentType =
+  | 'dni_front'
+  | 'dni_back'
+  | 'license'
+  | 'afocat'
+  | 'citv'
+  | 'moto_photo'
+  | 'other';
+
+/** Metadatos de un adjunto (sin el contenido binario). */
+export interface OperatorAttachmentMeta {
+  id: number;
+  vehicleId: number;
+  type: OperatorAttachmentType;
+  label: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedByName: string;
+  createdAt: string;
+}
+
+/** Adjunto con su contenido listo para mostrar (data URL). */
+export interface OperatorAttachmentContent extends OperatorAttachmentMeta {
+  dataUrl: string;
+}
+
+export interface OperatorUnitResponse {
+  vehicle: Vehicle;
+  attachments: OperatorAttachmentMeta[];
+}
+
+export interface OperatorUnitUpdatePayload {
+  /** Solo lo usan los roles privilegiados para elegir la unidad. */
+  padronNumber?: string;
+  plate?: string;
+  brand?: string;
+  modelYear?: number;
+  driverFullName?: string;
+  driverDni?: string;
+  /** Versión cargada por el usuario; el servidor responde 409 si está obsoleta. */
+  clientUpdatedAt?: string | null;
+}
+
+export interface OperatorUnitUpdateResponse {
+  success: boolean;
+  changed: boolean;
+  padronNumber: string;
+  vehicle: Vehicle;
+  notification: {
+    registrada: boolean;
+    correo: {
+      enviado: boolean;
+      simulado: boolean;
+      destinatarios: number;
+      error?: string;
+    };
+  } | null;
+  message: string;
+}
+
+export interface OperatorAttachmentUploadPayload {
+  padronNumber?: string;
+  type: OperatorAttachmentType;
+  label?: string;
+  fileName: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  dataUrl: string;
+  clientOperationId?: string;
+}
+
+export interface OperatorAttachmentUploadResponse {
+  success: boolean;
+  duplicate: boolean;
+  attachment: OperatorAttachmentMeta;
+  message: string;
+}
