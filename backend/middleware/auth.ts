@@ -13,8 +13,14 @@ export interface AuthRequest extends Request {
     email: string;
     name: string;
     role: string;
+    /** Unidad (N.º de padrón) asignada a la cuenta, si corresponde. */
+    assignedPadron?: string | null;
   };
 }
+
+/** Normaliza un número de padrón para comparaciones. */
+export const normalizePadron = (value?: string | null): string =>
+  String(value ?? '').trim().toUpperCase();
 
 /** Extrae el rol de un token `dev-<rol>-token` (solo en modo desarrollo). */
 const parseDevTokenRole = (token: string): string | null => {
@@ -64,6 +70,7 @@ export const requireAuth = async (
         email: devEmail || 'admin@transporte.pe',
         name: devName || 'Administrador Principal',
         role: 'admin',
+        assignedPadron: null,
       };
       return next();
     }
@@ -71,11 +78,15 @@ export const requireAuth = async (
     const tokenRole = parseDevTokenRole(token);
     if (tokenRole) {
       const role = token === 'dev-operator-token' ? devRole || tokenRole : tokenRole;
+      const devPadron = normalizePadron(
+        (req.headers['x-user-padron'] as string) || null
+      );
       req.user = {
         uid: `${role}-dev-uid`,
         email: devEmail || `${role}@transporte.pe`,
         name: devName || `Usuario de desarrollo (${role})`,
         role,
+        assignedPadron: devPadron || null,
       };
       return next();
     }
@@ -100,6 +111,7 @@ export const requireAuth = async (
           email: row.email,
           name: row.name,
           role: row.role,
+          assignedPadron: row.assignedPadron ?? null,
         };
         return next();
       }
@@ -110,6 +122,7 @@ export const requireAuth = async (
         email: payload.email,
         name: payload.name,
         role: payload.role,
+        assignedPadron: null,
       };
       return next();
     } catch {
@@ -122,11 +135,15 @@ export const requireAuth = async (
 
   // 3. Cabeceras de sesión de desarrollo (solo en local o con AUTH_DEV_MODE=true)
   if (devAuthEnabled && devRole) {
+    const devPadron = normalizePadron(
+      (req.headers['x-user-padron'] as string) || null
+    );
     req.user = {
       uid: `${devRole}-dev-uid`,
       email: devEmail || `${devRole}@transporte.pe`,
       name: devName || `Usuario (${devRole})`,
       role: devRole,
+      assignedPadron: devPadron || null,
     };
     return next();
   }

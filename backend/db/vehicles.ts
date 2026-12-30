@@ -88,6 +88,8 @@ export async function getVehicles(params: {
   sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
+  /** Si se indica, solo devuelve la unidad con ese N.º de padrón. */
+  padronNumber?: string;
 } = {}) {
   try {
     const page = Math.max(1, params?.page || 1);
@@ -200,6 +202,14 @@ export async function getVehicles(params: {
 
     // Filtros
     let filtered = formatted;
+
+    // Alcance por unidad asignada (operarios): nunca se amplía con `search`.
+    if (params.padronNumber) {
+      const scopePadron = params.padronNumber.trim().toUpperCase();
+      filtered = filtered.filter(
+        (item) => item.padronNumber.trim().toUpperCase() === scopePadron
+      );
+    }
 
     // Filtro por estado del ciclo de vida (ACTIVO / RETIRADO / INACTIVO)
     if (params.lifeStatus && params.lifeStatus !== 'all') {

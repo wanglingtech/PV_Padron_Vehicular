@@ -131,7 +131,7 @@ const main = async () => {
     process.exit(1);
   }
 
-  await expectStatus('Listado público de vehículos', '/api/vehicles?page=1&limit=1', {}, 200);
+  await expectStatus('Listado de vehículos exige sesión', '/api/vehicles?page=1&limit=1', {}, 401);
   await expectStatus('Portal público de publicaciones', '/api/portal/posts', {}, 200);
 
   // 2. Autenticación real
@@ -208,6 +208,48 @@ const main = async () => {
 
   await expectStatus('Gerente puede listar usuarios', '/api/users', { token: gerente.token }, 200);
   await expectStatus('Operario NO puede listar usuarios', '/api/users', { token: operator.token }, 403);
+
+  // 4.1 Alcance del padrón por unidad asignada
+  const adminVehicles = await expectStatus(
+    'Administrador lista el padrón',
+    '/api/vehicles?page=1&limit=50',
+    { token: admin.token },
+    200
+  );
+  const operatorVehicles = await expectStatus(
+    'Operario lista solo su unidad asignada',
+    '/api/vehicles?page=1&limit=50',
+    { token: operator.token },
+    200
+  );
+  const operatorList = Array.isArray(operatorVehicles.data?.vehicles)
+    ? operatorVehicles.data.vehicles
+    : [];
+  const operatorPadron = operator.user?.assignedPadron || 'PAD-004';
+  record(
+    'El listado del operario respeta el padrón asignado',
+    operatorVehicles.status === 200 &&
+      operatorList.every((v) => String(v.padronNumber).toUpperCase() === String(operatorPadron).toUpperCase()),
+    `${operatorList.length} unidad(es) · asignado=${operatorPadron}`
+  );
+
+  const foreignVehicle = (adminVehicles.data?.vehicles || []).find(
+    (v) => String(v.padronNumber).toUpperCase() !== String(operatorPadron).toUpperCase()
+  );
+  if (foreignVehicle) {
+    await expectStatus(
+      'Operario NO puede consultar por ID una unidad ajena',
+      `/api/vehicles/${foreignVehicle.id}`,
+      { token: operator.token },
+      403
+    );
+  } else {
+    record(
+      'Operario NO puede consultar por ID una unidad ajena',
+      true,
+      'omitido: no hay una unidad ajena en la base'
+    );
+  }
 
   // 5. RBAC de escritura por módulo
   await expectStatus(

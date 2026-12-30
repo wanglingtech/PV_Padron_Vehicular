@@ -31,60 +31,88 @@ import {
 } from "../utils/validation.ts";
 import { validateBody, validateParam } from "../middleware/validate.ts";
 import { sensitiveWriteLimiter, writeLimiter } from "../middleware/rate-limit.ts";
+import { canAccessPadron, getVehicleScope } from "../middleware/vehicle-scope.ts";
 
 export function registerVehicleRoutes(app: Express): void {
-  // Listado paginado y filtrado
-  app.get("/api/vehicles", async (req, res) => {
-    try {
-      const search = req.query.search as string;
-      const status = req.query.status as string;
-      const lifeStatus = req.query.lifeStatus as string;
-      const sortBy = req.query.sortBy as string;
-      const sortOrder = req.query.sortOrder as "asc" | "desc";
-      const page = req.query.page ? parseInt(req.query.page as string) : 1;
-      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+  // Listado paginado y filtrado (requiere sesión y permiso de lectura del padrón)
+  app.get(
+    "/api/vehicles",
+    requireAuth,
+    requireModule("padron", "read"),
+    async (req: AuthRequest, res) => {
+      try {
+        const search = req.query.search as string;
+        const status = req.query.status as string;
+        const lifeStatus = req.query.lifeStatus as string;
+        const sortBy = req.query.sortBy as string;
+        const sortOrder = req.query.sortOrder as "asc" | "desc";
+        const page = req.query.page ? parseInt(req.query.page as string) : 1;
+        const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
 
-      const result = await getVehicles({
-        search,
-        status,
-        lifeStatus,
-        sortBy,
-        sortOrder,
-        page,
-        limit,
-      });
-      res.json(result);
-    } catch (error: any) {
-      console.error("Error in GET /api/vehicles:", error);
-      res
-        .status(500)
-        .json({ error: error.message || "Error al obtener vehículos" });
+        const scope = getVehicleScope(req.user);
+        if (!scope.unrestricted && !scope.padron) {
+          return res.status(403).json({
+            error:
+              "Tu cuenta de operario no tiene una unidad (padrón) asignada. Pide al administrador que asigne tu padrón.",
+          });
+        }
+
+        const result = await getVehicles({
+          search,
+          status,
+          lifeStatus,
+          sortBy,
+          sortOrder,
+          page,
+          limit,
+          // El alcance por unidad se aplica siempre y no se puede saltar con filtros.
+          padronNumber: scope.unrestricted ? undefined : scope.padron ?? undefined,
+        });
+        res.json(result);
+      } catch (error: any) {
+        console.error("Error in GET /api/vehicles:", error);
+        res
+          .status(500)
+          .json({ error: error.message || "Error al obtener vehículos" });
+      }
     }
-  });
+  );
 
   // Detalle individual de un vehículo
-  app.get("/api/vehicles/:id", async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ error: "ID de vehículo inválido" });
-      }
+  app.get(
+    "/api/vehicles/:id",
+    requireAuth,
+    requireModule("padron", "read"),
+    async (req: AuthRequest, res) => {
+      try {
+        const id = parseInt(req.params.id);
+        if (isNaN(id)) {
+          return res.status(400).json({ error: "ID de vehículo inválido" });
+        }
 
-      const vehicle = await getVehicleById(id);
-      if (!vehicle) {
-        return res.status(404).json({ error: "Vehículo no encontrado" });
-      }
+        const vehicle = await getVehicleById(id);
+        if (!vehicle) {
+          return res.status(404).json({ error: "Vehículo no encontrado" });
+        }
 
-      res.json(vehicle);
-    } catch (error: any) {
-      console.error("Error in GET /api/vehicles/:id:", error);
-      res
-        .status(500)
-        .json({
-          error: error.message || "Error al obtener detalle del vehículo",
-        });
+        const scope = getVehicleScope(req.user);
+        if (!canAccessPadron(scope, vehicle.padronNumber)) {
+          return res.status(403).json({
+            error: "No tienes permiso para consultar esta unidad.",
+          });
+        }
+
+        res.json(vehicle);
+      } catch (error: any) {
+        console.error("Error in GET /api/vehicles/:id:", error);
+        res
+          .status(500)
+          .json({
+            error: error.message || "Error al obtener detalle del vehículo",
+          });
+      }
     }
-  });
+  );
 
   // Registrar nuevo vehículo
   app.post(
@@ -272,22 +300,37 @@ export function registerVehicleRoutes(app: Express): void {
   );
 
   // Historial de cambios de padrón de un vehículo
-  app.get("/api/vehicles/:id/padron-history", async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ error: "ID de vehículo inválido" });
-      }
+  app.get(
+    "/api/vehicles/:id/padron-history",
+    requireAuth,
+    requireModule("padron", "read"),
+    async (req: AuthRequest, res) => {
+      try {
+        const id = parseInt(req.params.id);
+        if (isNaN(id)) {
+          return res.status(400).json({ error: "ID de vehículo inválido" });
+        }
 
-      const history = await getVehiclePadronHistoryList(id);
-      res.json(history);
-    } catch (error: any) {
-      console.error("Error in GET /api/vehicles/:id/padron-history:", error);
-      res
-        .status(500)
-        .json({ error: error.message || "Error al obtener historial" });
+        const scope = getVehicleScope(req.user);
+        if (!scope.unrestricted) {
+          const vehicle = await getVehicleById(id);
+          if (vehicle && !canAccessPadron(scope, vehicle.padronNumber)) {
+            return res.status(403).json({
+              error: "No tienes permiso para consultar el historial de esta unidad.",
+            });
+          }
+        }
+
+        const history = await getVehiclePadronHistoryList(id);
+        res.json(history);
+      } catch (error: any) {
+        console.error("Error in GET /api/vehicles/:id/padron-history:", error);
+        res
+          .status(500)
+          .json({ error: error.message || "Error al obtener historial" });
+      }
     }
-  });
+  );
 
   // Eliminar vehículo físicamente (solo administrador con confirmación explícita)
   app.delete(
