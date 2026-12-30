@@ -728,3 +728,104 @@ export const ImportConfirmSchema = z
   })
   .strict();
 
+// ---------------------------------------------------------------------------
+// Portal del Operario (Fase 1): actualización de ficha y adjuntos privados
+// ---------------------------------------------------------------------------
+
+/** Tipos de documento/foto admitidos para la unidad. */
+export const OPERATOR_ATTACHMENT_TYPES = [
+  'dni_front',
+  'dni_back',
+  'license',
+  'afocat',
+  'citv',
+  'moto_photo',
+  'other',
+] as const;
+
+export type OperatorAttachmentType = (typeof OPERATOR_ATTACHMENT_TYPES)[number];
+
+/** Etiquetas por defecto para mostrar en la galería. */
+export const OPERATOR_ATTACHMENT_LABELS: Record<OperatorAttachmentType, string> = {
+  dni_front: 'DNI Frontal',
+  dni_back: 'DNI Posterior',
+  license: 'Licencia de Conducir',
+  afocat: 'AFOCAT / SOAT',
+  citv: 'Revisión Técnica (CITV)',
+  moto_photo: 'Foto de la Moto / Unidad',
+  other: 'Otro documento',
+};
+
+/** Tamaño máximo de una imagen de adjunto: 3 MB. */
+export const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
+/** Longitud máxima del base64 recibido (con margen para el prefijo data URL). */
+export const MAX_ATTACHMENT_BASE64_LENGTH = Math.ceil(MAX_ATTACHMENT_BYTES * 1.4) + 64;
+
+/** MIME de imágenes permitidas (SVG excluido a propósito: puede contener scripts). */
+export const ALLOWED_ATTACHMENT_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+
+/** Actualización de la ficha de la unidad desde el Portal del Operario. */
+export const OperatorUnitUpdateSchema = z
+  .object({
+    /** Solo se usa cuando un rol privilegiado elige una unidad concreta. */
+    padronNumber: z.string().trim().max(50).optional(),
+    plate: z
+      .string()
+      .trim()
+      .min(3, 'La placa debe tener al menos 3 caracteres.')
+      .max(20, 'La placa no puede superar los 20 caracteres.')
+      .optional(),
+    brand: z
+      .string()
+      .trim()
+      .min(1, 'La marca es obligatoria.')
+      .max(80, 'La marca no puede superar los 80 caracteres.')
+      .optional(),
+    modelYear: z.coerce
+      .number()
+      .int('El año debe ser un número entero.')
+      .min(1980, 'El año debe ser mayor a 1980.')
+      .max(new Date().getFullYear() + 2, 'El año no puede ser futuro lejano.')
+      .optional(),
+    driverFullName: z
+      .string()
+      .trim()
+      .min(3, 'El nombre del conductor debe tener al menos 3 caracteres.')
+      .max(150, 'El nombre del conductor no puede superar los 150 caracteres.')
+      .optional(),
+    driverDni: z
+      .string()
+      .trim()
+      .min(5, 'El DNI del conductor debe tener al menos 5 caracteres.')
+      .max(20, 'El DNI del conductor no puede superar los 20 caracteres.')
+      .optional(),
+    /** Versión que el operario cargó, para detectar conflictos (HTTP 409). */
+    clientUpdatedAt: z.string().trim().optional().nullable(),
+  })
+  .strict()
+  .refine(
+    (data) =>
+      [data.plate, data.brand, data.modelYear, data.driverFullName, data.driverDni].some(
+        (value) => value !== undefined
+      ),
+    { message: 'Envía al menos un campo de la unidad para actualizar.' }
+  );
+
+/** Subida de una foto/documento del Portal del Operario. */
+export const OperatorAttachmentUploadSchema = z
+  .object({
+    /** Solo se usa cuando un rol privilegiado elige una unidad concreta. */
+    padronNumber: z.string().trim().max(50).optional(),
+    type: z.enum(OPERATOR_ATTACHMENT_TYPES),
+    label: z.string().trim().min(2).max(80).optional(),
+    fileName: z.string().trim().min(1).max(150),
+    mimeType: z.enum(ALLOWED_ATTACHMENT_MIME_TYPES),
+    dataUrl: z.string().min(1).max(MAX_ATTACHMENT_BASE64_LENGTH),
+    clientOperationId: z.string().trim().min(8).max(80).optional(),
+  })
+  .strict();
+

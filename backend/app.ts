@@ -44,6 +44,7 @@ import { registerUserRoutes } from './routes/users.routes.ts';
 import { registerPortalRoutes } from './routes/portal.routes.ts';
 import { registerNotificationRoutes } from './routes/notifications.routes.ts';
 import { registerRouteRoutes } from './routes/routes.routes.ts';
+import { registerOperatorRoutes } from './routes/operator.routes.ts';
 
 export async function createApp(): Promise<express.Express> {
   const app = express();
@@ -109,6 +110,7 @@ export async function createApp(): Promise<express.Express> {
   registerPortalRoutes(app);
   registerNotificationRoutes(app);
   registerRouteRoutes(app);
+  registerOperatorRoutes(app);
 
   // Cualquier ruta /api desconocida responde JSON (nunca el index.html de Vite).
   // Sin esto, el frontend recibía HTML y fallaba con «Unexpected token '<'».

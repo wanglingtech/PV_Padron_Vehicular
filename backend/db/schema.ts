@@ -298,6 +298,42 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+// 10b. Adjuntos del Portal del Operario (documentos y fotos de la unidad)
+//
+// El contenido se guarda en la base de datos (base64) para que el acceso sea
+// privado y pase siempre por autorización del servidor: nunca se sirve como
+// archivo estático público. Las imágenes se comprimen en el cliente antes de
+// subirse (máximo 3 MB por adjunto).
+export const vehicleAttachments = pgTable(
+  'vehicle_attachments',
+  {
+    id: serial('id').primaryKey(),
+    vehicleId: integer('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    // dni_front | dni_back | license | afocat | citv | moto_photo | other
+    type: text('type').notNull(),
+    label: text('label').notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    /** Contenido binario en base64 (sin prefijo data URL). */
+    data: text('data').notNull(),
+    uploadedByUid: text('uploaded_by_uid').notNull(),
+    uploadedByName: text('uploaded_by_name').notNull(),
+    uploadedByEmail: text('uploaded_by_email').notNull(),
+    /** Idempotencia de reintentos: evita duplicados de una misma captura. */
+    clientOperationId: text('client_operation_id'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('vehicle_attachment_op_unique').on(
+      table.vehicleId,
+      table.clientOperationId
+    ),
+  ]
+);
+
 // 11. Historial de Auditoría General de Modificaciones
 export const auditLogs = pgTable('audit_logs', {  id: serial('id').primaryKey(),
   vehicleId: integer('vehicle_id'),
@@ -332,6 +368,14 @@ export const vehiclesRelations = relations(vehicles, ({ one, many }) => ({
   technicalInspections: many(technicalInspections),
   roadSafetyCourses: many(roadSafetyCourses),
   driverLicenses: many(driverLicenses),
+  attachments: many(vehicleAttachments),
+}));
+
+export const vehicleAttachmentsRelations = relations(vehicleAttachments, ({ one }) => ({
+  vehicle: one(vehicles, {
+    fields: [vehicleAttachments.vehicleId],
+    references: [vehicles.id],
+  }),
 }));
 
 export const routesRelations = relations(routes, ({ many }) => ({

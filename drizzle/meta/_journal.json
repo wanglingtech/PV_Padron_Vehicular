@@ -29,6 +29,13 @@
       "when": 1796194825220,
       "tag": "0003_empty_yellowjacket",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798672500861,
+      "tag": "0004_wild_clint_barton",
+      "breakpoints": true
     }
   ]
 }
