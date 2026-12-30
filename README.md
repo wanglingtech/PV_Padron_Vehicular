@@ -393,20 +393,23 @@ Copia `.env.example` y completa los valores. **Nunca subas tu `.env` real.**
 
 ## 🗄 Base de datos y migraciones
 
-La **fuente de verdad** del esquema es [`backend/db/schema.ts`](backend/db/schema.ts). El archivo [`database/schema.sql`](database/schema.sql) se genera automáticamente y no debe editarse a mano.
+La **fuente de verdad** del esquema es [`backend/db/schema.ts`](backend/db/schema.ts). El archivo [`database/schema.sql`](database/schema.sql) es una instantánea completa generada con `npm run db:schema-sql` (no se edita a mano) y sirve como referencia para crear una base vacía.
 
 ```bash
 # Tras cambiar schema.ts
-npm run db:generate   # crea drizzle/000X_*.sql
-npm run db:push       # aplica los cambios a la base
+npm run db:generate     # crea drizzle/000X_*.sql
+npm run db:push         # aplica los cambios a la base local
+npm run db:schema-sql   # regenera database/schema.sql (referencia completa)
 
-# Alternativa: ejecutar la migración manualmente
+# Alternativa: ejecutar las migraciones manualmente en orden
 psql -U postgres -d padron_vehicular -f drizzle/0000_*.sql
 ```
 
+> Si la consola muestra `no existe la relación «vehicle_attachments»` (u otra tabla recién agregada), falta aplicar el esquema a esa base: ejecuta `npm run db:push` con el `.env` correcto.
+
 ### Tablas principales
 
-`system_roles`, `users`, `persons`, `vehicles`, `vehicle_owners`, `vehicle_drivers`, `insurances`, `technical_inspections`, `road_safety_courses`, `driver_licenses`, `vehicle_padron_history`, `padron_change_requests`, `routes`, `route_groups`, `route_group_members`, `route_rotations`, `audit_logs`, `portal_posts`, `portal_events`.
+`system_roles`, `users`, `password_reset_tokens`, `persons`, `vehicles`, `vehicle_owners`, `vehicle_drivers`, `vehicle_attachments`, `insurances`, `technical_inspections`, `road_safety_courses`, `driver_licenses`, `vehicle_padron_history`, `padron_change_requests`, `routes`, `route_groups`, `route_group_members`, `route_rotations`, `audit_logs`, `portal_posts`, `portal_events`.
 
 ---
 

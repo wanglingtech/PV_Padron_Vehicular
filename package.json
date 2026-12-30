@@ -22,6 +22,7 @@
     "db:push": "drizzle-kit push --config=backend/db/drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config=backend/db/drizzle.config.ts",
     "db:studio": "drizzle-kit studio --config=backend/db/drizzle.config.ts",
+    "db:schema-sql": "node scripts/export-schema-sql.mjs",
     "db:reset-demo-passwords": "tsx scripts/reset-demo-passwords.ts",
     "db:remove-demo-users": "tsx scripts/remove-demo-users.ts",
     "admin:create": "tsx scripts/create-admin.ts",

@@ -1,10 +1,12 @@
-﻿-- =============================================================================
--- ESQUEMA COMPLETO DE BASE DE DATOS POSTGRESQL - GESTION DE PADRON VEHICULAR
 -- =============================================================================
--- ARCHIVO GENERADO AUTOMATICAMENTE desde frontend/src/db/schema.ts
--- No editar a mano: regenerar con `npm run db:generate`
--- Aplicar el esquema a la base: `npm run db:push`
+-- ESQUEMA COMPLETO DE BASE DE DATOS POSTGRESQL - GESTIÓN DE PADRÓN VEHICULAR
 -- =============================================================================
+-- ARCHIVO GENERADO AUTOMÁTICAMENTE desde backend/db/schema.ts
+-- No editar a mano: regenerar con `npm run db:schema-sql`
+-- (equivale a `drizzle-kit export --config=backend/db/drizzle.config.ts --sql`)
+-- Aplicar el esquema a una base: `npm run db:push`
+-- =============================================================================
+
 CREATE TABLE "audit_logs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"vehicle_id" integer,
@@ -28,6 +30,7 @@ CREATE TABLE "driver_licenses" (
 	"person_id" integer,
 	"license_number" text,
 	"origin_authority" text,
+	"category" text,
 	"issue_date" text,
 	"expiration_date" text,
 	"is_current" boolean DEFAULT true NOT NULL,
@@ -59,6 +62,16 @@ CREATE TABLE "padron_change_requests" (
 	"reviewed_at" timestamp,
 	"rejection_reason" text,
 	"created_at" timestamp DEFAULT now()
+);
+
+CREATE TABLE "password_reset_tokens" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"token_hash" text NOT NULL,
+	"expires_at" timestamp NOT NULL,
+	"used_at" timestamp,
+	"created_at" timestamp DEFAULT now(),
+	CONSTRAINT "password_reset_tokens_token_hash_unique" UNIQUE("token_hash")
 );
 
 CREATE TABLE "persons" (
@@ -109,7 +122,7 @@ CREATE TABLE "portal_posts" (
 	"is_active" boolean DEFAULT true NOT NULL,
 	"is_hero_carousel" boolean DEFAULT false NOT NULL,
 	"order_index" integer DEFAULT 0 NOT NULL,
-	"author_name" text DEFAULT 'AdministraciÃ³n Central',
+	"author_name" text DEFAULT 'Administración Central',
 	"created_at" timestamp DEFAULT now(),
 	"updated_at" timestamp DEFAULT now()
 );
@@ -123,6 +136,62 @@ CREATE TABLE "road_safety_courses" (
 	"expiration_date" text,
 	"is_current" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp DEFAULT now()
+);
+
+CREATE TABLE "route_group_members" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"group_id" integer NOT NULL,
+	"person_id" integer NOT NULL,
+	"is_leader" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp DEFAULT now()
+);
+
+CREATE TABLE "route_groups" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"color" text DEFAULT '#0ea5e9' NOT NULL,
+	"notes" text,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now()
+);
+
+CREATE TABLE "route_rotations" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"route_id" integer NOT NULL,
+	"group_id" integer NOT NULL,
+	"week_start" text NOT NULL,
+	"weekdays" jsonb DEFAULT '[1,2,3,4,5,6,0]'::jsonb NOT NULL,
+	"start_time" text DEFAULT '06:00' NOT NULL,
+	"end_time" text DEFAULT '22:00' NOT NULL,
+	"required_conductors" integer DEFAULT 0 NOT NULL,
+	"notes" text,
+	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now()
+);
+
+CREATE TABLE "routes" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"code" text NOT NULL,
+	"name" text NOT NULL,
+	"short_name" text NOT NULL,
+	"sector" text DEFAULT '' NOT NULL,
+	"color" text DEFAULT '#2563eb' NOT NULL,
+	"badge_bg" text DEFAULT '' NOT NULL,
+	"resolution" text DEFAULT '' NOT NULL,
+	"description" text DEFAULT '' NOT NULL,
+	"distance_km" double precision DEFAULT 0 NOT NULL,
+	"avg_duration_minutes" integer DEFAULT 0 NOT NULL,
+	"frequency_minutes" text DEFAULT '' NOT NULL,
+	"schedule" text DEFAULT '' NOT NULL,
+	"quota_units" integer DEFAULT 0 NOT NULL,
+	"coordinates" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"geofence" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"stops" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp DEFAULT now(),
+	"updated_at" timestamp DEFAULT now(),
+	CONSTRAINT "routes_code_unique" UNIQUE("code")
 );
 
 CREATE TABLE "system_roles" (
@@ -155,9 +224,26 @@ CREATE TABLE "users" (
 	"password" text DEFAULT '123456',
 	"role" text DEFAULT 'operator' NOT NULL,
 	"assigned_padron" text,
+	"phone" text,
 	"is_active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp DEFAULT now(),
 	CONSTRAINT "users_uid_unique" UNIQUE("uid")
+);
+
+CREATE TABLE "vehicle_attachments" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"vehicle_id" integer NOT NULL,
+	"type" text NOT NULL,
+	"label" text NOT NULL,
+	"file_name" text NOT NULL,
+	"mime_type" text NOT NULL,
+	"size_bytes" integer NOT NULL,
+	"data" text NOT NULL,
+	"uploaded_by_uid" text NOT NULL,
+	"uploaded_by_name" text NOT NULL,
+	"uploaded_by_email" text NOT NULL,
+	"client_operation_id" text,
+	"created_at" timestamp DEFAULT now()
 );
 
 CREATE TABLE "vehicle_drivers" (
@@ -207,6 +293,7 @@ CREATE TABLE "vehicles" (
 	"model_year" integer NOT NULL,
 	"engine_number" text,
 	"driver_id" integer,
+	"route_id" integer,
 	"status" text DEFAULT 'ACTIVO' NOT NULL,
 	"withdrawal_date" text,
 	"withdrawal_reason" text,
@@ -228,9 +315,15 @@ ALTER TABLE "driver_licenses" ADD CONSTRAINT "driver_licenses_person_id_persons_
 ALTER TABLE "insurances" ADD CONSTRAINT "insurances_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "padron_change_requests" ADD CONSTRAINT "padron_change_requests_source_vehicle_id_vehicles_id_fk" FOREIGN KEY ("source_vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "padron_change_requests" ADD CONSTRAINT "padron_change_requests_target_vehicle_id_vehicles_id_fk" FOREIGN KEY ("target_vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "password_reset_tokens" ADD CONSTRAINT "password_reset_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "road_safety_courses" ADD CONSTRAINT "road_safety_courses_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "road_safety_courses" ADD CONSTRAINT "road_safety_courses_person_id_persons_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."persons"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "route_group_members" ADD CONSTRAINT "route_group_members_group_id_route_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."route_groups"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "route_group_members" ADD CONSTRAINT "route_group_members_person_id_persons_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."persons"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "route_rotations" ADD CONSTRAINT "route_rotations_route_id_routes_id_fk" FOREIGN KEY ("route_id") REFERENCES "public"."routes"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "route_rotations" ADD CONSTRAINT "route_rotations_group_id_route_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."route_groups"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "technical_inspections" ADD CONSTRAINT "technical_inspections_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "vehicle_attachments" ADD CONSTRAINT "vehicle_attachments_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "vehicle_drivers" ADD CONSTRAINT "vehicle_drivers_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "vehicle_drivers" ADD CONSTRAINT "vehicle_drivers_person_id_persons_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."persons"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "vehicle_owners" ADD CONSTRAINT "vehicle_owners_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
@@ -238,3 +331,7 @@ ALTER TABLE "vehicle_owners" ADD CONSTRAINT "vehicle_owners_person_id_persons_id
 ALTER TABLE "vehicle_padron_history" ADD CONSTRAINT "vehicle_padron_history_vehicle_id_vehicles_id_fk" FOREIGN KEY ("vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "vehicle_padron_history" ADD CONSTRAINT "vehicle_padron_history_related_vehicle_id_vehicles_id_fk" FOREIGN KEY ("related_vehicle_id") REFERENCES "public"."vehicles"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_driver_id_persons_id_fk" FOREIGN KEY ("driver_id") REFERENCES "public"."persons"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_route_id_routes_id_fk" FOREIGN KEY ("route_id") REFERENCES "public"."routes"("id") ON DELETE set null ON UPDATE no action;
+CREATE UNIQUE INDEX "route_group_member_unique" ON "route_group_members" USING btree ("group_id","person_id");
+CREATE UNIQUE INDEX "route_rotation_unique" ON "route_rotations" USING btree ("route_id","group_id","week_start");
+CREATE UNIQUE INDEX "vehicle_attachment_op_unique" ON "vehicle_attachments" USING btree ("vehicle_id","client_operation_id");

@@ -8,9 +8,9 @@
 
 ```bash
 # 1. Editar backend/db/schema.ts
-npm run db:generate   # genera drizzle/000X_*.sql
-npm run db:push       # aplica a la base local
-# 2. Regenerar database/schema.sql a partir de la migración
+npm run db:generate     # genera drizzle/000X_*.sql
+npm run db:push         # aplica el esquema a la base local
+npm run db:schema-sql   # regenera database/schema.sql con drizzle-kit export
 ```
 
 ## Convenciones
