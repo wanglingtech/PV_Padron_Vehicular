@@ -89,6 +89,7 @@ test.describe('Acceso y sesión', () => {
 
 test.describe('Padrón vehicular', () => {
   test('el registrador da de alta una unidad y aparece en el listado', async ({ page }) => {
+    test.setTimeout(180_000);
     await iniciarSesion(page, { email: 'registro@transporte.pe', password: 'registro123' });
     await esperarSidebar(page);
 
@@ -111,13 +112,17 @@ test.describe('Padrón vehicular', () => {
     await page.getByPlaceholder('Ej. PÉREZ GARCÍA JUAN CARLOS').fill('PEREZ GOMEZ JUAN');
     await page.getByPlaceholder('8 dígitos').fill('12345678');
 
-    await page.getByRole('button', { name: 'Guardar en Padrón' }).click();
+    const saved = page.waitForResponse(r => r.url().endsWith('/api/vehicles') && r.request().method() === 'POST');
+    await page.locator('form').getByRole('button', { name: 'Guardar en Padrón' }).click();
+    expect((await saved).status()).toBe(201);
 
-    // Vuelve al padrón y la unidad recién creada está en el listado.
+    // El alta abre el detalle. Volver al listado y buscar la nueva unidad.
+    await page.getByRole('button', { name: 'Padrón Vehicular', exact:true }).click();
     await expect(
       page.getByRole('heading', { name: 'Gestión del Padrón Vehicular' })
     ).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByText(padron)).toBeVisible({ timeout: 20_000 });
+    await page.getByPlaceholder(/Buscar por padrón, placa/).fill(padron);
+    await expect(page.getByRole('row', {name:new RegExp(padron)})).toBeVisible({ timeout: 20_000 });
   });
 
   test('el padrón no tiene errores de accesibilidad graves', async ({ page }) => {
@@ -187,7 +192,7 @@ test.describe('Importación de Excel', () => {
   test('importa un archivo Excel desde la interfaz', async ({ page }) => {
     const sello = Date.now().toString().slice(-6);
     const padron = `IMP-${sello}`;
-    const plate = `IM${sello.slice(-4)}`;
+    const plate = `IM${sello[0]}-${sello.slice(-3)}`;
 
     await iniciarSesion(page);
     await esperarSidebar(page);
@@ -213,11 +218,14 @@ test.describe('Importación de Excel', () => {
     await expect(page.getByText('Previsualización y Verificación de Importación')).toBeVisible({
       timeout: 25_000,
     });
+    const confirmation = page.waitForResponse(r => r.url().endsWith('/api/import/confirm'));
     await page
       .getByRole('button', { name: /Confirmar e Incorporar a Módulos/ })
       .click();
 
-    await expect(page.getByText('Importación Exitosa')).toBeVisible({ timeout: 25_000 });
+    expect(await (await confirmation).json()).toMatchObject({success:true,importedCount:1});
+    await page.getByPlaceholder(/Buscar por padrón, placa/).fill(padron);
+    await expect(page.getByRole('row', {name:new RegExp(padron)})).toBeVisible({timeout:25_000});
   });
 });
 

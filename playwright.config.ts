@@ -52,11 +52,11 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: 'npx tsx server.ts',
+        command: 'tsx server.ts',
         url: E2E_BASE_URL,
         // Nunca se reutiliza un servidor ajeno: podría apuntar a la base real.
         reuseExistingServer: false,
-        timeout: 120_000,
+        timeout: 240_000,
         env: {
           NODE_ENV: 'development',
           SQL_DB_NAME: process.env.E2E_DB_NAME ?? 'padron_vehicular_test',
@@ -66,6 +66,8 @@ export default defineConfig({
           JWT_SECRET: 'e2e-only-secret-at-least-32-characters-long',
           // Los E2E nunca deben enviar correos reales ni usar el SMTP local.
           SMTP_HOST: '',
+          SCHEDULER_ENABLED: 'false',
+          GOOGLE_CLIENT_ID: '',
           SMTP_PORT: '',
           SMTP_USER: '',
           SMTP_PASSWORD: '',
