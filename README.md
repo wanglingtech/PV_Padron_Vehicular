@@ -14,7 +14,7 @@ Permite mantener un padrón depurado, gestionar propietarios y conductores, cont
   <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black" />
 </p>
 
-> **Estado del proyecto:** núcleo web implementado: autenticación con argon2id/JWT/cookie `HttpOnly`, permisos por módulo, módulos de padrón y gestión, pruebas automatizadas, rutas/rotación, importación/exportación, caché/cola offline y contenedor Tauri de escritorio. **Aún no está listo para cargar datos reales de la asociación.** La Fase 1 sigue abierta: las lecturas del padrón requieren cierre de autenticación/alcance por unidad; el Portal del Operario contiene datos ficticios y un guardado no persistente; no existe aún el ciclo persistente de fotos/documentos; los canales demo/real y releases/actualizaciones necesitan implementación y aceptación. El detalle, estado y criterios de salida están en [`docs/markdown/ROADMAP.md`](docs/markdown/ROADMAP.md).
+> **Estado del proyecto:** núcleo web implementado: autenticación con argon2id/JWT/cookie `HttpOnly`, permisos por módulo y por unidad, módulos de padrón y gestión, **378 pruebas en 29 archivos** + E2E Playwright, rutas/rotación, importación/exportación, caché/cola offline, **Portal del Operario real con cámara en vivo y adjuntos privados**, **PWA instalable** con aviso «Recargar para actualizar», contenedor Tauri con **actualizador firmado** y pipeline de release con `latest.json`. **Aún no está listo para cargar datos reales de la asociación.** Falta ejecutar un release real y probar el upgrade sobre una instalación anterior, validar SQLite/offline/impresión en equipos destino, cerrar el offline de adjuntos, probar en dispositivos físicos y terminar la separación demo/producción (modo demo estático para Vercel y acceso con Google, en curso). El detalle, estado y criterios de salida están en [`docs/markdown/ROADMAP.md`](docs/markdown/ROADMAP.md).
 
 ---
 
@@ -52,7 +52,7 @@ El sistema resuelve el ciclo de vida completo de una unidad de transporte:
 5. **Baja / retiro** de unidades con motivo, fecha y usuario responsable.
 6. **Auditoría** de cada cambio sobre los datos.
 
-Además incluye un **portal institucional** (cartelera, comunicados y agenda), un **prototipo del portal del operario** y módulos de **importación/exportación** en PDF y Excel. La cámara en vivo y la persistencia de fotos del operario aún no están implementadas.
+Además incluye un **portal institucional** (cartelera, comunicados y agenda), un **Portal del Operario** conectado a la API real (ficha de la unidad asignada, cámara en vivo con cambio frontal/trasera, adjuntos privados en PostgreSQL, auditoría) y módulos de **importación/exportación** en PDF y Excel.
 
 ---
 
@@ -106,7 +106,7 @@ Ver [`docs/prototipos/README.md`](docs/prototipos/README.md).
 | **Rutas & Rotación** | Circuitos con trazado real, paraderos, grupos de conductores y rotación semanal. | Lectura / Escritura |
 | **Alertas de vencimiento** | SOAT/AFOCAT, CITV, licencias y cursos con semaforización. | Lectura / Escritura |
 | **Importar / Exportar** | Importación idempotente desde Excel/PDF y exportación de reportes. | Escritura |
-| **Portal del operario** | Vista preliminar de unidad; la selección de imagen no persiste y no es una captura webcam funcional. | Pendiente de completar |
+| **Portal del operario** | Ficha real de la unidad asignada, cámara en vivo (trasera/frontal), adjuntos privados, guardado con auditoría y notificación. | Escritura |
 | **Gestión del portal** | CRUD de publicaciones, eventos y orden del carrusel. | Escritura |
 | **Backup & migración** | Exportación JSON/SQL y restauración de la base de datos. | Escritura |
 | **Historial de auditoría** | Bitácora inmutable de cambios por entidad y usuario. | Lectura |
@@ -117,7 +117,7 @@ Ver [`docs/prototipos/README.md`](docs/prototipos/README.md).
 
 `admin`, `developer` (programador/soporte) y `gerente` acceden a **todos** los módulos. El resto de roles solo ve su módulo propio y las lecturas relacionadas:
 
-> Esta es la matriz de módulos prevista en la interfaz; no acredita aislamiento por registro. Antes de usar datos reales se debe verificar y aplicar autorización de servidor por usuario/unidad, incluido el acceso directo a cada vehículo.
+> Esta es la matriz de módulos; el servidor aplica RBAC por módulo y, además, toda cuenta con `assignedPadron` solo puede consultar/operar sobre su unidad (un operario sin unidad recibe 403).
 
 | Rol | Módulo propio (escritura) | Lecturas relacionadas |
 | :--- | :--- | :--- |
@@ -377,7 +377,13 @@ Copia `.env.example` y completa los valores. **Nunca subas tu `.env` real.**
 | `npm start` | Ejecuta el servidor compilado (`dist/server.cjs`). |
 | `npm run preview` | Previsualiza el build de Vite. |
 | `npm run lint` | Verificación de tipos con TypeScript en modo estricto (`tsc --noEmit`). |
-| `npm test` | Pruebas automatizadas (Vitest + Supertest, **305 pruebas en 24 archivos**) sobre la base `padron_vehicular_test`. |
+| `npm test` | Pruebas automatizadas (Vitest + Supertest, **378 pruebas en 29 archivos**) sobre la base `padron_vehicular_test`. |
+| `npm run version:verificar` | Comprueba que la versión esté sincronizada en `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` y `Cargo.lock`. |
+| `npm run release -- 0.2.0` | Actualiza versiones, verifica, crea commit+tag `v0.2.0` (`--push` publica; `--no-git` solo escribe archivos). |
+| `npm run release:manifiesto` | Genera `latest.json` y renombra artefactos ASCII a partir de una carpeta de build (`scripts/build-latest-json.mjs`). |
+| `npm run firmar:verificar` | Verifica que la clave privada del updater exista fuera del repo y coincida con la pública de `tauri.conf.json`. |
+| `npm run firmar:updater` | Guía para generar o rotar claves de firma del actualizador (nunca guarda la privada en el repo). |
+| `npm run desktop:build` | Compila los instaladores de escritorio con Tauri (sin artefactos de updater; usar `src-tauri/tauri.release.conf.json` para firmarlos). |
 | `npm run test:watch` | Modo interactivo de las pruebas. |
 | `npm run test:e2e` | Pruebas E2E con Playwright (puerto 3100, base `padron_vehicular_test`). |
 | `npm run test:coverage` | Suite con informe de cobertura (objetivo ≥ 60 %). |
@@ -468,11 +474,10 @@ El plan por fases (web, escritorio, móvil, offline y SQLite) está en [`docs/ma
 | Fase | Objetivo |
 | :--- | :--- |
 | **0. Base** | Repositorio, documentación, CI y despliegue web. |
-| **1. Web estable** | Autenticación real, RBAC en servidor, pruebas y accesibilidad. ✅ |
-| **1. Web estable** | Núcleo implementado; pendiente cerrar acceso a datos por entidad, Portal del Operario y aceptación de producción. 🚧 |
-| **2. Offline** | Caché IndexedDB, cola automática, conflictos y espejo SQLite implementados en parte; adjuntos y aceptación en dispositivo pendientes. 🚧 |
-| **3. Escritorio** | Tauri v2 e instaladores generados; firma, publicación, actualizaciones y prueba en equipo destino pendientes. 🚧 |
-| **4. Móvil** | Estrategia, APK/PWA, cámara y aceptación en dispositivos pendientes. |
+| **1. Web estable** | Núcleo implementado: autenticación, RBAC, Portal del Operario real, cámara y adjuntos privados. Pendiente: modo demo estático + Google, SMTP real y aceptación. 🚧 |
+| **2. Offline** | Caché IndexedDB, cola automática, conflictos y espejo SQLite implementados; adjuntos offline y aceptación en dispositivo pendientes. 🚧 |
+| **3. Escritorio** | Tauri v2, instaladores, actualizador firmado, PWA y workflow de release con `latest.json`. Pendiente: ejecutar release real, upgrade probado, firma de código y aceptación. 🚧 |
+| **4. Móvil** | PWA instalable y cámara frontal/trasera implementadas; pendiente validación en dispositivos físicos, offline de adjuntos y decisión APK. 🚧 |
 | **5. Operación** | Monitoreo, backups probados, seguridad y salida a producción pendientes. |
 
 ---

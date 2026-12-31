@@ -1,8 +1,11 @@
 # Fase 2 — Offline y SQLite
 
 Estado: **base completada e instaladores generados**. La caché, la cola automática,
-los conflictos y el esquema SQLite están implementados; los instaladores NSIS y
-MSI se crearon correctamente; falta probar en equipo destino y la firma de código.
+los conflictos, el esquema SQLite y la PWA instalable (`manifest.webmanifest` +
+`dist/sw.js` generado en el build) están implementados; los instaladores NSIS y
+MSI se crearon correctamente; el actualizador firmado está en el repositorio
+(ver `FASE-3-ESCRITORIO.md` §5). Falta probar en equipo destino, validar el
+offline de adjuntos y la firma de código.
 
 ---
 
@@ -298,28 +301,21 @@ Hay tres escenarios distintos:
 Es decir: el `.exe` **no** se regenera solo. El flujo real de publicación es:
 
 ```bash
-# 1. Subir la versión (debe coincidir en package.json y tauri.conf.json)
-#    tauri.conf.json → "version": "0.2.0"
+# 1. Subir la versión (sincroniza los 6 archivos) y crear commit + tag
+npm run release -- 0.2.0          # añade --push para publicar main y el tag
 
-# 2. Reconstruir
-npm run desktop:build
+# 2. El workflow de escritorio compila, firma y publica el release con latest.json
+#    (o en local: npm run desktop:build para un instalador sin firma de updater)
 
-# 3. Distribuir el nuevo instalador
-#    src-tauri/target/release/bundle/nsis/Padrón Vehicular_0.2.0_x64-setup.exe
+# 3. Las instalaciones existentes detectan la nueva versión al iniciar y
+#    muestran el aviso con versión, notas y confirmación antes de descargar.
 ```
 
-Si se quiere que los equipos se actualicen **sin reinstalar a mano**, hay que
-activar el *updater* de Tauri (`tauri-plugin-updater`), que descarga la nueva
-versión desde una URL de releases y verifica su firma. Eso requiere:
-
-1. Generar un par de claves de firma (`npx tauri signer generate`).
-2. Publicar los instaladores y un `latest.json` en un servidor o en GitHub
-   Releases.
-3. Añadir `tauri-plugin-updater` y declarar `plugins.updater.endpoints` en
-   `tauri.conf.json`.
-
-Está explicado paso a paso en [`FASE-3-ESCRITORIO.md`](FASE-3-ESCRITORIO.md),
-junto con el empaquetado en CI y la firma de código.
+El *updater* de Tauri (`tauri-plugin-updater`) descarga la nueva versión desde
+el `latest.json` del release, verifica la firma con la clave pública incluida en
+`tauri.conf.json` y solo instala tras la confirmación de la persona. Los pasos
+para claves, workflow y verificación están en
+[`FASE-3-ESCRITORIO.md`](FASE-3-ESCRITORIO.md) §5, §6 y §7.
 
 ---
 
@@ -344,10 +340,11 @@ junto con el empaquetado en CI y la firma de código.
 | **Cifrado local** | SQLCipher | El padrón contiene datos personales (DNI, teléfono, dirección). |
 | **Multi-asociación** | Esquema `tenant_id` / bases separadas | Solo si se atiende a más de una asociación. |
 
-> **Aviso:** el instalador `.exe` todavía **no se ha generado ni probado en un
-> equipo real**. El contenedor compila y ya incluye el espejo SQLite, pero antes
-> de distribuirlo hay que ejecutar `npm run desktop:build` y verificar la
-> sincronización con la API.
+> **Aviso:** los instaladores se generaron en el equipo de desarrollo, pero
+> **todavía no se han probado en un equipo destino**. El contenedor incluye el
+> espejo SQLite, el actualizador firmado y la PWA; antes de distribuirlos hay que
+> instalar en un equipo real y verificar la sincronización con la API, la
+> impresión y una actualización completa.
 
 ---
 
@@ -363,8 +360,14 @@ junto con el empaquetado en CI y la firma de código.
    falta probarlo en un equipo).
 7. ~~Pruebas de corte y reconexión~~ ✅ (unitarias del `outbox` y de
    `WebRepository`).
-8. Generar el primer instalador y añadir el empaquetado en CI
-   (`desktop.yml`).
+8. ~~Generar el primer instalador y añadir el empaquetado en CI
+   (`desktop.yml`)~~ ✅ (NSIS/MSI/AppImage/DEB/DMG y publicación con `latest.json`).
+9. ~~PWA instalable con aviso de nueva versión~~ ✅ (`manifest.webmanifest`,
+   `scripts/generate-pwa.mjs`, aviso «Recargar para actualizar»).
+10. Cola offline de adjuntos del Portal del Operario (cuota, reintentos y
+    limpieza): pendiente.
+11. Aceptación en equipo destino (SQLite, offline, impresión, actualización):
+    pendiente.
 
 ---
 

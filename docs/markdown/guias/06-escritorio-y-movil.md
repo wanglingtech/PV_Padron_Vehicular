@@ -78,15 +78,45 @@ En la web el módulo no se descarga. El detalle técnico está en
 [`../FASE-3-ESCRITORIO.md`](../FASE-3-ESCRITORIO.md) y en
 [`../FASE-2-OFFLINE.md`](../FASE-2-OFFLINE.md), sección 10.
 
+### 3.2 Actualizador firmado y releases
+
+El escritorio incluye `tauri-plugin-updater` y `tauri-plugin-process`. La clave
+pública y el endpoint (`releases/latest/download/latest.json`) viven en
+`src-tauri/tauri.conf.json`; la clave privada se genera fuera del repositorio
+(`~/.tauri/padron-vehicular.key`) y en CI se inyecta solo como secretos
+`TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+```powershell
+npm run firmar:verificar          # comprueba las claves locales
+npm run release -- 0.2.0          # sincroniza versiones, commit y tag (--push publica)
+```
+
+Al empujar el tag `v0.2.0`, `.github/workflows/desktop.yml` compila con
+`--config src-tauri/tauri.release.conf.json` (que activa
+`createUpdaterArtifacts`), firma los paquetes, crea el release en borrador con
+`latest.json` y lo publica. En Configuración → Actualizaciones se muestra la
+versión actual y el botón «Buscar actualizaciones». El canal solo acepta
+paquetes firmados con la clave correspondiente a la pública incluida en la app.
+
+### 3.3 PWA instalable
+
+`npm run build` genera además `dist/manifest.webmanifest`, `dist/icons/*`,
+`dist/version.json` y `dist/sw.js` (vía `scripts/generate-pwa.mjs`). La PWA usa
+el logo del sistema (`frontend/public/logo.svg` y `logo-maskable.svg`) y el
+service worker nunca cachea `/api/` ni `version.json`; cuando detecta una
+compilación nueva muestra «Recargar para actualizar». El registro del service
+worker solo ocurre en compilaciones de producción (`import.meta.env.PROD`).
+
 ## 4. Inicio, pantallas de carga y recursos
 
-`index.html` ya incluye una pantalla inicial accesible antes de cargar React y
-usa [`frontend/public/favicon.svg`](../../../frontend/public/favicon.svg) como
-icono y marca. Las vistas también tienen indicadores de carga y usan carga
-diferida para módulos pesados. Esto es una base, no prueba que cada pantalla o
-dispositivo esté optimizado.
+`index.html` incluye la pantalla inicial accesible antes de cargar React, el
+`favicon.svg` y los enlaces al manifiesto e iconos PWA; los iconos nativos
+(PNG/ICO/ICNS, Android e iOS) se regeneraron con `npx tauri icon` a partir de
+`frontend/public/logo.svg`. Las vistas pesadas se cargan con `React.lazy`.
 
-Al mejorar el arranque:
+El rendimiento y las mediciones vigentes están documentados en
+[`../CALIDAD.md`](../CALIDAD.md) y en la guía de despliegue. Al tocar el
+arranque:
 
 - Reutiliza el `favicon.svg` como fuente visual de la pantalla inicial. Para
   instaladores nativos, genera los tamaños/formats necesarios (PNG, ICO, ICNS y
@@ -116,17 +146,9 @@ después de una actualización.
 
 ## 5. Actualizaciones y versión visible
 
-El comportamiento de releases y el aviso de actualización se define en
-[`../FASE-3-ESCRITORIO.md`](../FASE-3-ESCRITORIO.md). Antes de habilitar la
-distribución, cada destino debe mostrar la versión instalada, consultar su
-canal correspondiente y explicar las notas de versión. Una versión nueva ofrece
-**Actualizar ahora** o **Más tarde**, informa el progreso real y permite seguir
-usando el sistema si no se actualiza de inmediato, salvo una política crítica
-aprobada explícitamente.
-
-La web normal requiere desplegar la nueva versión. Si se agrega PWA, debe
-detectar el service worker nuevo y pedir confirmación antes de recargar; la
-aplicación empaquetada no debe confundirse con un auto-update web.
+- **Escritorio:** `UpdateContext` consulta `latest.json` al iniciar (3 s) y al recuperar conexión; en Configuración → Actualizaciones se ve la versión instalada y «Buscar actualizaciones». Si hay una versión nueva se muestra versión actual → nueva, notas y fecha, con «Actualizar ahora» / «Más tarde»; la descarga solo empieza tras confirmar, muestra bytes progresados, permite cancelar antes de instalar y verifica la firma. Al terminar reinicia (o avisa si no pudo). Nunca instala ni reinicia sin confirmación.
+- **Web / PWA:** `version.json` y el service worker permiten detectar un despliegue nuevo; el banner ofrece «Recargar para actualizar» y no reemplaza nada sin aviso.
+- **Variables que importan:** `VITE_API_BASE_URL` (solo escritorio/móvil), `TAURI_SIGNING_PRIVATE_KEY` y `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (solo CI de release, nunca en el repo). El detalle del pipeline está en [`../FASE-3-ESCRITORIO.md`](../FASE-3-ESCRITORIO.md) §5–§7.
 
 ## 6. Resumen de variables opcionales
 
@@ -136,6 +158,7 @@ aplicación empaquetada no debe confundirse con un auto-update web.
 | `PORT` | Servidor | `3000`. |
 | `NODE_ENV` | Servidor | `production` al publicar. |
 | `APP_PUBLIC_URL` | Correos | Dominio público del frontend. |
+| `TAURI_SIGNING_PRIVATE_KEY` / `_PASSWORD` | CI de release | Secretos de GitHub; nunca en el repo. |
 
 ## 7. Errores frecuentes
 

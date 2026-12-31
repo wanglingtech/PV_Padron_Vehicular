@@ -39,6 +39,12 @@ Documento técnico del modelo de seguridad actual, riesgos conocidos y plan de e
 - ✅ **Transacciones** en operaciones críticas (swap, restauración).
 - ✅ **Restauración con confirmación explícita** (`confirm: "RESTAURAR"`).
 - ✅ **Suite automatizada** (Vitest + Supertest + Playwright) que verifica auth, RBAC, validación y no exposición de hashes.
+- ✅ **Alcance por unidad:** `GET /api/vehicles` y `GET /api/vehicles/:id` exigen `requireAuth` + `requireModule('padron','read')`; toda cuenta con `assignedPadron` queda limitada a su unidad (un operario sin unidad recibe 403) y no puede saltarla con filtros.
+- ✅ **Portal del Operario real:** la unidad asignada se resuelve en el servidor (el `padronNumber` enviado por un operario se ignora), las escrituras validan versión (409) y se auditan.
+- ✅ **Adjuntos privados:** se guardan en PostgreSQL (`vehicle_attachments`) sin URL pública, se sirven solo a cuentas con permiso (`requireAuth` + módulo), se validan MIME, tamaño y firma binaria, la subida es idempotente por `clientOperationId` y la eliminación se audita.
+- ✅ **Sesión y escritura:** tokens `dev-*` deshabilitados en producción; sólo se refresca el rol desde PostgreSQL en cada petición.
+- ✅ **Workflow de release con privilegio mínimo:** acciones fijadas por SHA, `contents: read` por defecto y `contents: write` solo en el job `publish`; `persist-credentials: false`; la clave privada de firma del updater vive fuera del repositorio (secretos de GitHub) y solo se expone en los pasos de compilación.
+- ✅ **PWA y actualizador firmado:** la PWA no cachea `/api/` ni `version.json`; el updater verifica la firma del paquete antes de instalar y nunca instala ni reinicia sin confirmación.
 - ✅ **`npm audit` en CI** con umbral de severidad alta.
 
 ---
@@ -63,7 +69,12 @@ Documento técnico del modelo de seguridad actual, riesgos conocidos y plan de e
 | 14 | Subida de archivos maliciosos | 🟠 Alta | ✅ Corregido: tipo, tamaño, nombre seguro y firma binaria. |
 | 15 | XSS por URLs de multimedia | 🟠 Alta | ✅ Corregido: solo se aceptan `http`/`https`. |
 | 16 | Fuerza bruta sobre restablecimiento | 🟠 Media | ✅ Corregido: 5 solicitudes/hora y respuesta genérica. |
-| 17 | Lectura completa del padrón sin autenticación ni alcance por unidad | 🔴 Crítica | Abierto: `GET /api/vehicles` y `GET /api/vehicles/:id` no montan `requireAuth` ni aplican filtro de `assignedPadron`; definir contrato público y restringir datos/consultas antes de producción. |
+| 17 | Lectura completa del padrón sin autenticación ni alcance por unidad | 🔴 Crítica | ✅ Corregido: `GET /api/vehicles` y `GET /api/vehicles/:id` exigen sesión y permiso; cuentas con `assignedPadron` solo ven su unidad. |
+| 18 | Adjuntos del Portal del Operario sin cola offline | 🟠 Media | Abierto: si la red falla al subir una foto no queda encolada para reintento; la subida ya es idempotente por `clientOperationId`. |
+| 19 | Acceso con Google (OAuth/OIDC) | 🟠 Media | En curso: requiere verificación del token en servidor, política de vinculación y rol limitado para cuentas nuevas. |
+| 20 | Modo demo estático en Vercel | 🟠 Media | En curso: datos sintéticos en memoria, sesión local y reinicio al recargar; no debe compartir credenciales ni claves con producción. |
+| 21 | Clave privada de firma del updater | 🟠 Alta | Mitigado: fuera del repositorio (`.tauri/`), solo como secretos de GitHub en los pasos de compilación; falta cargarla en GitHub y probar un release real. |
+| 22 | Logs sin datos sensibles y monitoreo | 🟡 Media | Pendiente: logs estructurados y alertas operativas. |
 
 ---
 
@@ -119,9 +130,9 @@ Nunca versionar `.env`, dumps, backups ni bases SQLite.
 - [ ] HTTPS obligatorio.
 - [x] Cabeceras de seguridad.
 - [x] `npm audit` sin vulnerabilidades altas ni críticas.
-- [ ] Cerrar lecturas de vehículos: autenticar o exponer solo una vista pública con campos mínimos; aplicar autorización por entidad y verificar listados y acceso directo por ID con pruebas negativas.
-- [ ] Separar demo/producción en código y despliegues; verificar que builds reales no incluyan fixtures personales de muestra y que cada canal use sus propios datos, claves e identificador.
-- [ ] Definir, implementar y probar almacenamiento privado de adjuntos, acceso por rol/unidad, retención/eliminación y auditoría.
+- [x] Lecturas de vehículos: sesión obligatoria, permiso de módulo y alcance por unidad asignada, con pruebas negativas.
+- [~] Almacenamiento privado de adjuntos, acceso por rol/unidad, validación y auditoría: implementado en `vehicle_attachments`; falta política de retención y respaldo.
+- [ ] Separar demo/producción en código y despliegues: el modo demo estático de Vercel (datos sintéticos en memoria) está en curso y debe mantener sus propios accesos sin compartir secretos ni canal de actualización con producción.
 - [ ] Probar permisos y cámara/selector en cada WebView/navegador soportado; denegar permiso no debe bloquear el resto del sistema.
 - [ ] Backups cifrados y restauración probada.
 - [ ] Logs sin datos sensibles.
