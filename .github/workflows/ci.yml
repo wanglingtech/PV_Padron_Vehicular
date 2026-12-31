@@ -18,13 +18,17 @@ jobs:
     name: Lint y build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
@@ -32,9 +36,13 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Verificar versión sincronizada
+        run: node scripts/verify-version.mjs
+
       - name: Verificar tipos
         run: npm run lint
 
+      # El build genera dist/, dist/version.json y dist/sw.js (PWA).
       - name: Build de producción
         run: npm run build
         env:
@@ -50,13 +58,17 @@ jobs:
     name: Auditoría de dependencias
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
@@ -65,7 +77,7 @@ jobs:
         run: npm ci
 
       # Falla si hay vulnerabilidades altas o críticas sin resolver.
-      # Las moderadas se solo se informan (no bloquean el flujo).
+      # Las moderadas solo se informan (no bloquean el flujo).
       - name: Auditar vulnerabilidades
         run: npm audit --audit-level=high
 
@@ -73,6 +85,8 @@ jobs:
     name: Pruebas
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
 
     # PostgreSQL 16 con el servicio completo, como en producción.
     services:
@@ -92,10 +106,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm

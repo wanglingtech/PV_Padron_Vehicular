@@ -1,11 +1,42 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+// Versión visible de la app y compilación concreta. `buildId` cambia en cada
+// build y permite que la web detecte un despliegue nuevo (ver `version.json` y
+// `frontend/src/utils/app-update.ts`).
+const packageJson = JSON.parse(
+  readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
+) as { version: string };
+const buildId = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
+const builtAt = new Date().toISOString();
+
+/** Emite `dist/version.json` para que los clientes web detecten despliegues nuevos. */
+function versionFilePlugin(): Plugin {
+  return {
+    name: 'pv-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: `${JSON.stringify({ version: packageJson.version, buildId, builtAt }, null, 2)}\n`,
+      });
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), versionFilePlugin()],
+    define: {
+      __APP_VERSION__: JSON.stringify(packageJson.version),
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+      __APP_BUILD_TIME__: JSON.stringify(builtAt),
+    },
     publicDir: path.resolve(__dirname, 'frontend/public'),
     resolve: {
       alias: {

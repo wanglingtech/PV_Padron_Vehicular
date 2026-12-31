@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Padrón Vehicular">
+  <!-- Variante maskable / iOS: fondo a sangre completa y el isotipo dentro de
+       la zona segura (80 % central), para que ningún recorte lo corte. -->
+  <defs>
+    <linearGradient id="pv-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563EB" />
+      <stop offset="1" stop-color="#4338CA" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#pv-bg)" />
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <g transform="translate(248 244) scale(14.2) translate(-12 -12)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+      <circle cx="7" cy="17" r="2" />
+      <path d="M9 17h6" />
+      <circle cx="17" cy="17" r="2" />
+    </g>
+    <circle cx="392" cy="392" r="66" fill="#10B981" stroke="#FFFFFF" stroke-width="20" />
+    <text x="392" y="393" text-anchor="middle" dominant-baseline="central" font-family="'Segoe UI', 'Inter', Arial, sans-serif" font-size="86" font-weight="900" fill="#FFFFFF">V</text>
+  </g>
+</svg>

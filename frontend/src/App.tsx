@@ -7,6 +7,9 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ToastProvider, useToast } from './components/common/Toast.tsx';
+import { UpdateProvider } from './context/UpdateContext.tsx';
+import { UpdateBanner } from './components/updates/UpdateBanner.tsx';
+import { UpdateDialog } from './components/updates/UpdateDialog.tsx';
 import { Navbar } from './components/layout/Navbar.tsx';
 import { Sidebar, NavigationTab } from './components/layout/Sidebar.tsx';
 import { BottomNav } from './components/layout/BottomNav.tsx';
@@ -416,7 +419,13 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <AppContent />
+          {/* Actualizaciones de escritorio (Tauri) y web/PWA: aviso discreto y
+              confirmación explícita antes de descargar, instalar o recargar. */}
+          <UpdateProvider>
+            <AppContent />
+            <UpdateBanner />
+            <UpdateDialog />
+          </UpdateProvider>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>

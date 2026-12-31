@@ -1,5 +1,12 @@
 /// <reference types="vite/client" />
 
+/** Versión de `package.json` inyectada por Vite en tiempo de build. */
+declare const __APP_VERSION__: string;
+/** Identificador único de la compilación actual (cambia en cada build). */
+declare const __APP_BUILD_ID__: string;
+/** Fecha ISO de la compilación actual. */
+declare const __APP_BUILD_TIME__: string;
+
 /**
  * Variables de entorno expuestas al frontend por Vite.
  * Solo las que empiezan por `VITE_` llegan al navegador; nunca pongas aquí

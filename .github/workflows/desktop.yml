@@ -1,7 +1,17 @@
 name: Escritorio
 
-# Compila los instaladores de Tauri. No se ejecuta en cada push porque compilar
-# Rust tarda varios minutos: se lanza a mano o al publicar un tag de versión.
+# Compila los instaladores de Tauri y, al subir un tag `v*`, publica un GitHub
+# Release firmado con `latest.json` para el actualizador.
+#
+# - En ejecución manual (`workflow_dispatch`) solo compila y sube artefactos a
+#   Actions: no firma ni publica nada.
+# - Secretos necesarios SOLO al publicar un tag:
+#     TAURI_SIGNING_PRIVATE_KEY           contenido de la clave privada del updater
+#     TAURI_SIGNING_PRIVATE_KEY_PASSWORD  contraseña de esa clave
+# - El job `publish` es el único con permiso de escritura sobre el repositorio
+#   (`contents: write`); compilar nunca requiere ese permiso.
+# - Las actions están fijadas por SHA de commit (no por tag móvil) y los
+#   checkouts no guardan credenciales en `.git/config`.
 on:
   workflow_dispatch:
     inputs:
@@ -18,35 +28,47 @@ permissions:
 
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
+  CARGO_TERM_COLOR: always
   # Se incrusta en el build. Sin valor, la app usa rutas relativas (solo útil en
   # desarrollo con el mismo origen).
   VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || '' }}
-  CARGO_TERM_COLOR: always
+  # Variables ficticias: el build no se conecta a la base de datos.
+  SQL_HOST: localhost
+  SQL_PORT: '5432'
+  SQL_USER: postgres
+  SQL_PASSWORD: postgres
+  SQL_DB_NAME: padron_vehicular
 
 jobs:
   windows:
     name: Windows (NSIS + MSI)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
 
       - name: Configurar Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
       - name: Caché de Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
@@ -58,33 +80,69 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Compilar instaladores
-        run: npm run desktop:build -- --bundles nsis,msi
+      - name: Verificar versión sincronizada
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        run: node scripts/verify-version.mjs
+
+      - name: Verificar versión y tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: node scripts/verify-version.mjs --tag "$GITHUB_REF_NAME"
+
+      - name: Verificar secretos de firma
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
-          # Variables ficticias: el build no se conecta a la base de datos.
-          SQL_HOST: localhost
-          SQL_PORT: '5432'
-          SQL_USER: postgres
-          SQL_PASSWORD: postgres
-          SQL_DB_NAME: padron_vehicular
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY en GitHub Actions."
+            exit 1
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY_PASSWORD en GitHub Actions."
+            exit 1
+          fi
+
+      # `createUpdaterArtifacts` solo se activa aquí (config de release): el
+      # `npm run desktop:build` local sin clave sigue funcionando.
+      - name: Compilar instaladores firmados
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run desktop:build -- --bundles nsis,msi --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Compilar instaladores (sin publicar)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: npm run desktop:build -- --bundles nsis,msi
 
       - name: Publicar artefactos
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: padron-windows
+          name: padron-windows-x64
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
             src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.msi.sig
           if-no-files-found: error
+          retention-days: 7
 
   linux:
     name: Linux (AppImage + DEB)
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Instalar dependencias del sistema
         run: |
@@ -96,16 +154,18 @@ jobs:
             patchelf
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
 
       - name: Configurar Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
       - name: Caché de Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
@@ -117,67 +177,206 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Compilar instaladores
-        run: npm run desktop:build -- --bundles appimage,deb
+      - name: Verificar versión sincronizada
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: node scripts/verify-version.mjs
+
+      - name: Verificar versión y tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/verify-version.mjs --tag "$GITHUB_REF_NAME"
+
+      - name: Verificar secretos de firma
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
-          SQL_HOST: localhost
-          SQL_PORT: '5432'
-          SQL_USER: postgres
-          SQL_PASSWORD: postgres
-          SQL_DB_NAME: padron_vehicular
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY en GitHub Actions."
+            exit 1
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY_PASSWORD en GitHub Actions."
+            exit 1
+          fi
+
+      - name: Compilar instaladores firmados
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run desktop:build -- --bundles appimage,deb --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Compilar instaladores (sin publicar)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: npm run desktop:build -- --bundles appimage,deb
 
       - name: Publicar artefactos
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: padron-linux
+          name: padron-linux-x64
           path: |
             src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.sig
             src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: error
+          retention-days: 7
 
   macos:
-    name: macOS (DMG)
-    runs-on: macos-latest
-    timeout-minutes: 45
+    name: macOS arm64 (DMG + updater)
+    # Runner Apple Silicon (arm64). El DMG se publica como descarga manual; la
+    # entrada `darwin-aarch64` de latest.json usa el .app.tar.gz firmado.
+    runs-on: macos-14
+    timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
 
       - name: Configurar Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
       - name: Caché de Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-cargo-
 
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Compilar instaladores
-        run: npm run desktop:build -- --bundles dmg
+      - name: Verificar versión sincronizada
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: node scripts/verify-version.mjs
+
+      - name: Verificar versión y tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/verify-version.mjs --tag "$GITHUB_REF_NAME"
+
+      - name: Verificar secretos de firma
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
-          SQL_HOST: localhost
-          SQL_PORT: '5432'
-          SQL_USER: postgres
-          SQL_PASSWORD: postgres
-          SQL_DB_NAME: padron_vehicular
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY en GitHub Actions."
+            exit 1
+          fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY_PASSWORD en GitHub Actions."
+            exit 1
+          fi
+
+      - name: Compilar instaladores firmados
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run desktop:build -- --bundles app,dmg --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Compilar instaladores (sin publicar)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: npm run desktop:build -- --bundles app,dmg
 
       - name: Publicar artefactos
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: padron-macos
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          name: padron-macos-arm64
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
           if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publicar GitHub Release firmado
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Único job con permiso de escritura; no compila ni recibe secretos de firma.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+
+      - name: Descargar artefactos
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verificar versión y tag
+        run: node scripts/verify-version.mjs --tag "$GITHUB_REF_NAME"
+
+      # Renombra los paquetes a ASCII, exige las firmas `.sig` y escribe
+      # `latest.json`. Si falta una firma, este paso falla y no se publica nada.
+      - name: Preparar manifiesto de actualización
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          NOTES_FILE="release-notes.md"
+          if [ -f "docs/releases/${GITHUB_REF_NAME}.md" ]; then
+            cp "docs/releases/${GITHUB_REF_NAME}.md" "$NOTES_FILE"
+          else
+            printf '## Padrón Vehicular %s\n\nNueva versión con mejoras y correcciones.\n' "$VERSION" > "$NOTES_FILE"
+          fi
+          node scripts/build-latest-json.mjs \
+            --input release-assets \
+            --output release-upload \
+            --version "$VERSION" \
+            --tag "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --darwin-arch aarch64 \
+            --notes-file "$NOTES_FILE"
+
+      # Se crea como borrador y se publica recién cuando todos los archivos y
+      # latest.json están cargados: `/releases/latest` nunca apunta a un release
+      # incompleto. Un tag ya publicado no se sobrescribe.
+      - name: Crear y publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Ya existe un release para $GITHUB_REF_NAME. No se reemplaza un release publicado."
+            exit 1
+          fi
+          VERSION="$(node -p "require('./package.json').version")"
+          gh release create "$GITHUB_REF_NAME" release-upload/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --verify-tag \
+            --title "Padrón Vehicular v${VERSION}" \
+            --notes-file release-notes.md
+          gh release edit "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false \
+            --latest

@@ -23,8 +23,21 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    // El service worker, el index, el manifiesto y version.json deben
+    // revalidarse siempre para que las actualizaciones no queden atrapadas en
+    // la caché HTTP del navegador. Los assets con hash sí pueden cachearse.
+    const noCacheFiles = new Set(['sw.js', 'index.html', 'version.json', 'manifest.webmanifest']);
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (noCacheFiles.has(path.basename(filePath))) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

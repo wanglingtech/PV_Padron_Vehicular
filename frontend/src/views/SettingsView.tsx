@@ -4,6 +4,7 @@ import { useToast } from '../components/common/Toast.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { getStoredCompanyBrand, setStoredCompanyBrand } from '../utils/pdf-export.ts';
 import { Alert } from '../utils/sweetalert.ts';
+import { AppUpdatesCard } from '../components/updates/AppUpdatesCard.tsx';
 
 export const SettingsView: React.FC = () => {
   const { showToast } = useToast();
@@ -180,7 +181,7 @@ export const SettingsView: React.FC = () => {
           <div className="rounded-lg bg-slate-50 dark:bg-slate-950/80 p-4 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-slate-500 dark:text-slate-400">Motor de Base de Datos:</span>
-              <span className="font-semibold text-slate-900 dark:text-white">Cloud SQL PostgreSQL</span>
+              <span className="font-semibold text-slate-900 dark:text-white">PostgreSQL</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-500 dark:text-slate-400">ORM / Capa de Datos:</span>
@@ -195,10 +196,13 @@ export const SettingsView: React.FC = () => {
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="text-slate-500 dark:text-slate-400">Esquema Relacional:</span>
-              <span className="font-mono text-slate-700 dark:text-white font-medium text-[11px]">vehicles, owners, drivers, doc_insurance, doc_technical, audit_logs</span>
+              <span className="font-mono text-slate-700 dark:text-white font-medium text-[11px]">Esquema versionado con Drizzle (backend/db/schema.ts)</span>
             </div>
           </div>
         </div>
+
+        {/* Versión instalada y búsqueda manual de actualizaciones */}
+        <AppUpdatesCard />
 
         {isAdmin && (
           <div className="flex justify-end">

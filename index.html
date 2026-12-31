@@ -48,6 +48,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2563eb" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- PWA instalable (Fase 4): manifiesto estático; `dist/sw.js` y
+         `dist/version.json` los genera `scripts/generate-pwa.mjs` tras el build. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Padrón Vehicular</title>
     <meta name="description" content="Sistema web para la gestión integral y control documental del padrón vehicular de la asociación de transporte." />
     <meta property="og:title" content="Padrón Vehicular" />

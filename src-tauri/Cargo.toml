@@ -5,7 +5,8 @@ description = "Sistema de Padrón Vehicular - escritorio y móvil"
 authors = ["Equipo de Transporte"]
 license = "UNLICENSED"
 edition = "2024"
-rust-version = "1.85"
+# El plugin del actualizador (tauri-plugin-updater 2.14) exige Rust >= 1.90.
+rust-version = "1.90"
 
 # Contenedor nativo del frontend React/Vite (Fase 2).
 # Ver docs/markdown/FASE-2-OFFLINE.md
@@ -23,6 +24,9 @@ tauri-plugin-log = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
+# Actualizaciones firmadas (Fase 3) y reinicio tras instalar en macOS/Linux.
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
 
 # Pendientes para la captura en campo (Fase 4):
 #   tauri-plugin-fs = "2"
