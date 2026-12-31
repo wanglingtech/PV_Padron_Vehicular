@@ -80,7 +80,8 @@ const precache = [...precacheUrls].sort((a, b) => {
   return a.localeCompare(b);
 });
 
-const cacheName = `padron-shell-${String(versionMeta.buildId).replace(/[^a-zA-Z0-9._-]/g, '-')}`;
+const cachePrefix = process.argv.includes('--demo') ? 'padron-demo-shell-' : 'padron-shell-';
+const cacheName = `${cachePrefix}${String(versionMeta.buildId).replace(/[^a-zA-Z0-9._-]/g, '-')}`;
 
 const swSource = `/*
  * Service worker del Padrón Vehicular (PWA).
@@ -109,7 +110,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith('padron-shell-') && key !== CACHE_NAME)
+            .filter((key) => key.startsWith('${cachePrefix}') && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )

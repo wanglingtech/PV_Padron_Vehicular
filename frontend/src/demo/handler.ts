@@ -1,5 +1,5 @@
 import { addWeeks, demoIso, demoTodate, getWeekStart, type DemoVehicleRecord } from './seed.ts';
-import { assertModule, DemoHttpError, getState, isPrivileged, json, nextId, requirePrivileged, requireUser, toCurrentUser, toPublicUser, addAuditLog } from './state.ts';
+import { assertModule, DemoHttpError, getState, resetDemoState, isPrivileged, json, nextId, requirePrivileged, requireUser, toCurrentUser, toPublicUser, addAuditLog } from './state.ts';
 import { buildContacts, buildDashboardStats, buildDriversWithCourses, buildExpirationItems, buildImportPreview, serializeAttachment, serializePerson, serializeVehicle, upsertPerson } from './serializers.ts';
 import type { SystemModuleId } from '../types/index.ts';
 
@@ -41,7 +41,7 @@ function dispatch(url: URL, method: string, body: Record<string, any>): Response
   if (key === 'auth') {
     if (part === 'providers') return json({google:{enabled:true,clientId:null,demo:true,demoAccounts:accounts}});
     if (part === 'logout') {
-      s.currentUid = null;
+      resetDemoState();
       return json({success:true});
     }
     if (part === 'forgot-password') return json({success:true,message:'La demo no envía correos.'});

@@ -13,8 +13,8 @@ export const SettingsView: React.FC = () => {
 
   const [assocName, setAssocName] = useState(currentBrand.name);
   const [subtitle, setSubtitle] = useState(currentBrand.subtitle);
-  const [ruc, setRuc] = useState(currentBrand.ruc || '20549281742');
-  const [city, setCity] = useState(currentBrand.location || 'San Juan de Lurigancho - Lima, Perú');
+  const [ruc, setRuc] = useState(currentBrand.ruc || '');
+  const [city, setCity] = useState(currentBrand.location || '');
   const [alertDaysWarning, setAlertDaysWarning] = useState('30');
   const [alertDaysCritical, setAlertDaysCritical] = useState('7');
   const [padronPrefix, setPadronPrefix] = useState('PAD-');

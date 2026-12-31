@@ -25,4 +25,8 @@ it('Google simulado solo acepta identidades de ejemplo',async()=>{
   expect(created.status).toBe(201);
   expect((await (await request('/api/vehicles?search=DEMO-999')).json()).total).toBe(1);
   expect((await request('/api/desconocido')).status).toBe(404);
+  await post('auth/logout',{});
+  expect((await request('/api/auth/me')).status).toBe(401);
+  await post('auth/google',{credential:'demo-google:soporte@example.invalid'});
+  expect((await (await request('/api/vehicles?search=DEMO-999')).json()).total).toBe(0);
 });

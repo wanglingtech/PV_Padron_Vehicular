@@ -9,7 +9,64 @@ instalación **real** sin mezclar datos.
 
 ---
 
-## 1. La idea: tres entornos separados
+## Demo pública para Vercel
+
+Importa el repositorio desde la raíz. `vercel.json` ejecuta `npm run build:demo`
+y publica exclusivamente `dist-demo/`. No agregues credenciales, `DATABASE_URL`,
+SMTP ni variables de la API a Vercel. Usa un dominio independiente del servidor
+institucional. Los usuarios, adjuntos y cambios del padrón son de prueba y se
+reinician al recargar o cerrar sesión. Cada pestaña tiene su propia copia en
+memoria. La caché de la PWA solo guarda la interfaz en cada navegador.
+Google es simulado. Las importaciones usan ejemplos;
+el respaldo JSON es parcial y la restauración está deshabilitada.
+
+En desarrollo, `npm run dev` en el puerto 3000 sirve también la demo en
+`http://127.0.0.1:5174`. Para ejecutar solo la demo usa `npm run dev:demo`.
+En la aplicación real configura `VITE_DEMO_URL` con la URL HTTPS publicada
+antes de compilar. El enlace abre el sitio separado.
+
+## Google en la aplicación web real
+
+En [Google Cloud](https://console.cloud.google.com/auth/clients) crea un cliente
+OAuth de **Aplicación web**, configura la pantalla de consentimiento y registra
+los orígenes JavaScript exactos, por ejemplo `http://localhost:3000` y el
+dominio HTTPS de producción, sin rutas. En el `.env` del servidor:
+
+```dotenv
+GOOGLE_CLIENT_ID=REEMPLAZAR.apps.googleusercontent.com
+GOOGLE_OWNER_EMAILS=
+GOOGLE_DEFAULT_ROLE=operator
+VITE_DEMO_URL=
+```
+
+Escribe en `GOOGLE_OWNER_EMAILS` únicamente correos de propietarios de confianza
+separados por comas y reinicia el servidor. Nunca incluyas un secreto de cliente.
+Se aceptan correos verificados de Gmail y Google Workspace. Se comprueba el token
+en el servidor, se vincula la identidad y se conserva el rol existente; los
+propietarios pueden obtener acceso de desarrollador. El resto recibe el rol
+predeterminado al registrarse. El operario de Google sin unidad solo accede
+a la portada pública y a su sesión hasta que le asignen un padrón o cambien
+su rol. Revisa los permisos de lectura de ese rol antes
+de habilitar Google y restringe el público en la consola si el sistema es interno.
+Para dejar solo el acceso local, vacía `GOOGLE_CLIENT_ID`.
+
+## Instaladores en GitHub Actions
+
+En **Settings → Secrets and variables → Actions → Variables** configura
+`VITE_API_BASE_URL` con la API real HTTPS sin `/api` ni barra final, y opcionalmente
+`VITE_DEMO_URL`. En **Actions → Escritorio y Android → Run workflow** selecciona
+`main`. Descarga los artefactos de Windows, Linux, macOS y Android ARM64 desde la
+ejecución. Las etiquetas `vX.Y.Z` correspondientes a la versión del proyecto
+publican el release y las firmas del actualizador. Android usa un almacén
+PKCS12 con alias `padron` para el APK y AAB. Conserva una copia privada del
+almacén y su contraseña, así como de las claves del actualizador.
+La firma de actualizaciones no acredita al editor ante Windows ni sustituye
+la notarización de Apple. Nunca publiques llaves privadas ni contraseñas.
+
+## 1. Alternativa con servidor y PostgreSQL
+
+El resto de esta guía describe instalaciones con API y base de datos, incluida
+la alternativa de mantener una instancia de pruebas persistente.
 
 El sistema es un **monolito**: un servidor Node que sirve la interfaz y la API,
 más una base PostgreSQL. Se despliega igual en todos lados; lo único que cambia

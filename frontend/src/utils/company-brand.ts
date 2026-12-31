@@ -12,20 +12,23 @@ export interface CompanyBrandInfo {
   ruc?: string;
 }
 
-export const defaultCompanyBrand: CompanyBrandInfo = {
+export const defaultCompanyBrand: CompanyBrandInfo = import.meta.env?.VITE_DEMO_MODE === 'true' ? {
+  name: 'Cooperativa Horizonte · Demostración',
+  subtitle: 'Padrón vehicular de prueba',
+  location: 'Ciudad de ejemplo',
+  ruc: '00000000000',
+} : {
   name: 'ASOCIACIÓN CENTRAL DE TRANSPORTES EN MOTOTAXIS',
   subtitle: 'SISTEMA INTEGRAL DE GESTIÓN DE PADRÓN VEHICULAR',
   location: 'SAN JUAN DE LURIGANCHO - LIMA, PERÚ',
   ruc: '20549281742',
 };
 
+let demoBrand = defaultCompanyBrand;
+
 // Obtiene la configuración de marca guardada en localStorage o default
 export function getStoredCompanyBrand(): CompanyBrandInfo {
-  if (import.meta.env?.VITE_DEMO_MODE === 'true') return {
-    name: 'Cooperativa Horizonte · Demostración',
-    subtitle: 'Padrón vehicular de prueba',
-    location: 'Ciudad de ejemplo',
-  };
+  if (import.meta.env?.VITE_DEMO_MODE === 'true') return {...demoBrand};
   try {
     const raw = localStorage.getItem('padron_company_brand');
     if (raw) {
@@ -45,7 +48,10 @@ export function getStoredCompanyBrand(): CompanyBrandInfo {
 
 // Guarda la configuración de la empresa
 export function setStoredCompanyBrand(info: CompanyBrandInfo) {
-  if (import.meta.env?.VITE_DEMO_MODE === 'true') return;
+  if (import.meta.env?.VITE_DEMO_MODE === 'true') {
+    demoBrand = {...info};
+    return;
+  }
   try {
     localStorage.setItem('padron_company_brand', JSON.stringify(info));
   } catch {

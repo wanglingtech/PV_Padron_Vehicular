@@ -157,6 +157,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Verificación de permisos en el cliente (el backend vuelve a validar).
   const getModulePermission = (moduleId: NavigationTab): ModulePermissionMode => {
     if (!currentUser) return 'none';
+    if (currentUser.role === 'operator' && !currentUser.assignedPadron && currentUser.uid.startsWith('google-')) {
+      return moduleId === 'portal-inicio' ? 'read' : 'none';
+    }
     if (isPrivilegedRole(currentUser.role)) return 'write';
     const roleDef = roles.find((r) => r.id === currentUser.role);
     if (!roleDef) return 'none';
@@ -392,6 +395,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     api.setAuthToken(null);
     setCurrentUser(null);
     setUserAccounts([]);
+    if (import.meta.env.VITE_DEMO_MODE === 'true') {
+      // Descarta también formularios, miniaturas y permisos en memoria.
+      window.location.reload();
+    }
   };
 
   const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {

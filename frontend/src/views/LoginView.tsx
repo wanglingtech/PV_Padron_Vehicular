@@ -67,7 +67,7 @@ export function LoginView({onSuccessLogin,onForgotPassword}:{
         <div className="pv-location"><MapPin size={16}/>{company.location}</div>
       </aside>
       <section className="pv-panel">
-        {demo && <div className="pv-notice">MODO DEMO · DATOS FICTICIOS<br/><small>Los cambios se reinician al recargar. Usa solo datos de prueba.</small></div>}
+        {demo && <div className="pv-notice">MODO DEMO · DATOS FICTICIOS<br/><small>Los cambios se reinician al recargar o cerrar sesión. Usa solo datos de prueba.</small></div>}
         <h1>Iniciar sesión</h1>
         <p className="pv-company">{company.name}</p>
         <form onSubmit={submit}>

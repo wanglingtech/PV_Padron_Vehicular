@@ -182,6 +182,8 @@ describe('Autenticación con Google', () => {
       .set('Authorization', `Bearer ${response.body.token}`);
     expect(me.status).toBe(200);
     expect(me.body.user.role).toBe('operator');
+    await request(app).get('/api/persons')
+      .set('Authorization', `Bearer ${response.body.token}`).expect(403);
 
     const [row] = await db
       .select()

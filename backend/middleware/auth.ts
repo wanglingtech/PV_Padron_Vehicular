@@ -113,18 +113,14 @@ export const requireAuth = async (
           role: row.role,
           assignedPadron: row.assignedPadron ?? null,
         };
+        if (row.googleSub && row.role === 'operator' && !row.assignedPadron && req.path !== '/api/auth/me' && req.path !== '/api/auth/change-password') {
+          return res.status(403).json({ error: 'Solicita una asignación de unidad al administrador.' });
+        }
         return next();
       }
 
-      // Token válido de un usuario sin fila local.
-      req.user = {
-        uid: payload.sub,
-        email: payload.email,
-        name: payload.name,
-        role: payload.role,
-        assignedPadron: null,
-      };
-      return next();
+      // Una cuenta eliminada pierde acceso aunque el token siga vigente.
+      return res.status(401).json({ error: 'La sesión ya no es válida.' });
     } catch {
       // No era un JWT propio: se rechaza la sesión.
     }

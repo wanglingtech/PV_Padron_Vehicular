@@ -6,7 +6,12 @@ import './index.css';
 import { flushOutbox, listPendingOperations } from './repository/offline/outbox.ts';
 
 // Al recuperar la conexión se reenvían las escrituras que quedaron en cola.
-if (typeof window !== 'undefined') {
+if (import.meta.env.VITE_DEMO_MODE === 'true') {
+  // La caché de navegación puede recuperar el estado anterior al salir del sitio.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) window.location.reload();
+  });
+} else if (typeof window !== 'undefined') {
   const sincronizar = () => {
     void listPendingOperations()
       .then((pendientes) => (pendientes.length > 0 ? flushOutbox() : null))
