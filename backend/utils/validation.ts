@@ -817,7 +817,8 @@ export const OperatorUnitUpdateSchema = z
 
 /** Subida de una foto/documento del Portal del Operario. */
 export const OperatorAttachmentUploadSchema = z
-  .object({
+    .object({
+      expectedVehicleId: z.number().int().positive().optional(),
     /** Solo se usa cuando un rol privilegiado elige una unidad concreta. */
     padronNumber: z.string().trim().max(50).optional(),
     type: z.enum(OPERATOR_ATTACHMENT_TYPES),

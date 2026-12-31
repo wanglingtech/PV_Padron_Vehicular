@@ -9,6 +9,16 @@ offline de adjuntos y la firma de código.
 
 ---
 
+### Adjuntos del Portal del Operario
+
+Si se pierde la red después de abrir una ficha, se puede capturar una imagen
+y pulsar **Guardar adjunto**. La vista conserva una foto pendiente en memoria
+y vuelve a enviarla al recuperar conexión. Mantén abierta la previsualización:
+al descartarla, cambiar de unidad, cerrar sesión o recargar se pierde esa foto.
+El reintento conserva `clientOperationId`; el servidor rechaza con 409 el envío
+si `expectedVehicleId` ya no coincide con la unidad autorizada. No se guardan
+copias de DNI ni licencias en la caché pública de la PWA.
+
 ## 1. Para qué sirve esta fase
 
 El sistema actual es una aplicación web: sin internet no hay forma de consultar

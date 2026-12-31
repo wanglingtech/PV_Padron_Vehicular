@@ -581,6 +581,7 @@ export interface OperatorUnitUpdateResponse {
 }
 
 export interface OperatorAttachmentUploadPayload {
+  expectedVehicleId?: number;
   padronNumber?: string;
   type: OperatorAttachmentType;
   label?: string;

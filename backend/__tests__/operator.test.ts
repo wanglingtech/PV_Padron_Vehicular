@@ -285,6 +285,14 @@ describe('Portal del Operario', () => {
       expect(response.status).toBe(401);
     });
 
+    it('rechaza el reintento si cambió la unidad desde la captura', async () => {
+      await request(app).post('/api/operator/attachments')
+        .set('Authorization', operator.authorization)
+        .send({expectedVehicleId: Number(opVehicleId)+1, type:'dni_front', fileName:'dni.png',
+          mimeType:'image/png', dataUrl:PNG_DATA_URL, clientOperationId:'retry-other-unit'})
+        .expect(409);
+    });
+
     it('sube una imagen PNG válida y la asocia a la unidad del operario', async () => {
       const response = await request(app)
         .post('/api/operator/attachments')

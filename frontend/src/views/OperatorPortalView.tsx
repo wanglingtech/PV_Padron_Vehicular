@@ -86,6 +86,8 @@ interface CaptureNotice {
 }
 
 interface PendingAttachment {
+  vehicleId: number;
+  waitingForNetwork?: boolean;
   type: OperatorAttachmentType;
   label: string;
   fileName: string;
@@ -298,11 +300,14 @@ export const OperatorPortalView: React.FC = () => {
     }
 
     setPreparing(true);
+    const nonce = loadNonceRef.current;
     try {
       const compressed = await compressImageToJpeg(blob);
+      if (!vehicle || nonce !== loadNonceRef.current) return;
       const baseName =
         (originalName || 'foto').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'foto';
       setPending({
+        vehicleId: vehicle.id,
         type,
         label: labelForType(type),
         fileName: `${baseName}.jpg`,
@@ -354,8 +359,13 @@ export const OperatorPortalView: React.FC = () => {
   };
 
   const handleUploadPending = async () => {
-    if (!pending || !vehicle || pending.uploading) return;
-    setPending((prev) => (prev ? { ...prev, uploading: true, error: null } : prev));
+    if (!pending || !vehicle || pending.uploading || vehicle.id !== pending.vehicleId) return;
+    if (!navigator.onLine && import.meta.env.VITE_DEMO_MODE !== 'true') {
+      setPending({...pending, waitingForNetwork:true, error:'Sin conexión. Mantén esta vista abierta: el adjunto se enviará al recuperar la red. Si sales o recargas, se descartará.'});
+      return;
+    }
+    const nonce = loadNonceRef.current;
+    setPending((prev) => (prev ? { ...prev, waitingForNetwork:false, uploading: true, error: null } : prev));
 
     try {
       const res = await api.uploadOperatorAttachment({
@@ -366,7 +376,9 @@ export const OperatorPortalView: React.FC = () => {
         mimeType: pending.mimeType,
         dataUrl: pending.dataUrl,
         clientOperationId: pending.clientOperationId,
+        expectedVehicleId: pending.vehicleId,
       });
+      if (nonce !== loadNonceRef.current) return;
 
       setAttachments((prev) => [
         res.attachment,
@@ -376,17 +388,28 @@ export const OperatorPortalView: React.FC = () => {
       setPending(null);
       setCaptureNotice({ kind: 'success', message: res.message });
     } catch (err: any) {
+      if (nonce !== loadNonceRef.current) return;
       setPending((prev) =>
         prev
           ? {
               ...prev,
-              uploading: false,
-              error: err?.message || 'No se pudo guardar el adjunto. Verifica tu conexión e inténtalo de nuevo.',
+                uploading: false,
+                waitingForNetwork: !navigator.onLine,
+                error: err?.message || 'No se pudo guardar el adjunto. Verifica tu conexión e inténtalo de nuevo.',
             }
           : prev
       );
     }
   };
+
+  // Las fotos y documentos sensibles se mantienen solo en esta vista hasta su envío.
+  useEffect(() => {
+    if (!pending?.waitingForNetwork || pending.uploading) return;
+    const retry = () => void handleUploadPending();
+    if (navigator.onLine) retry();
+    else window.addEventListener('online', retry, { once: true });
+    return () => window.removeEventListener('online', retry);
+  }, [pending, vehicle]);
 
   const handlePreviewAttachment = async (attachment: OperatorAttachmentMeta) => {
     const cached = previews[attachment.id];

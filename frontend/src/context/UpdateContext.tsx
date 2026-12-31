@@ -154,6 +154,13 @@ export const UpdateProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       try {
         if (runtime === 'desktop') {
+          if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+            if (manual) {
+              setError('Consulta las actualizaciones en la tienda o con la administración.');
+              changePhase('error');
+            }
+            return;
+          }
           const { check } = await import('@tauri-apps/plugin-updater');
           const update = await check();
           if (!mountedRef.current) {

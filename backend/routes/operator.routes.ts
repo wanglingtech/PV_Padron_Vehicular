@@ -183,7 +183,10 @@ export function registerOperatorRoutes(app: Express): void {
           padronNumber
         );
 
-        //createOperatorAttachment es idempotente por clientOperationId:
+        if (rest.expectedVehicleId !== undefined && rest.expectedVehicleId !== vehicleId) {
+          throw new OperatorHttpError(409, 'La unidad asignada cambió. Revisa el adjunto antes de volver a capturarlo.');
+        }
+        // createOperatorAttachment es idempotente por clientOperationId:
         // si el cliente reintenta la misma captura, devuelve el adjunto existente.
         const image = validateAttachmentImage(dataUrl, mimeType);
         const result = await createOperatorAttachment({
