@@ -86,7 +86,7 @@ function CargandoVista() {
 }
 
 function AppContent() {
-  const { isLoggedIn, isAuthLoading, isOperator, hasModuleAccess } = useAuth();
+  const { currentUser, isLoggedIn, isAuthLoading, isOperator, hasModuleAccess } = useAuth();
   const [currentTab, setCurrentTab] = useState<NavigationTab>('portal-inicio');
   const [selectedVehicleId, setSelectedVehicleId] = useState<number | null>(null);
   const [editingVehicleId, setEditingVehicleId] = useState<number | null>(null);
@@ -242,6 +242,9 @@ function AppContent() {
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Barra superior de navegación */}
         {import.meta.env.VITE_DEMO_MODE === 'true' && <div className="bg-amber-200 text-center text-xs font-bold text-amber-950 p-2">MODO DEMO · DATOS FICTICIOS · Los cambios se reinician al recargar o cerrar sesión</div>}
+        {currentUser?.pendingAssignment && <p role="status" className="bg-blue-50 text-blue-950 text-center text-sm p-3">
+          Tu cuenta está pendiente de asignación. Solicita tu número de padrón a la administración.
+        </p>}
         <Navbar
           onToggleSidebar={() => setIsSidebarOpenMobile(prev => !prev)}
           urgentAlertsCount={urgentAlertsCount}

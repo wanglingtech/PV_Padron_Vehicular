@@ -182,6 +182,7 @@ describe('Autenticación con Google', () => {
       .set('Authorization', `Bearer ${response.body.token}`);
     expect(me.status).toBe(200);
     expect(me.body.user.role).toBe('operator');
+    expect(me.body.user.pendingAssignment).toBe(true);
     await request(app).get('/api/persons')
       .set('Authorization', `Bearer ${response.body.token}`).expect(403);
 

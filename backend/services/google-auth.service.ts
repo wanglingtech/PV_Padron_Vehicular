@@ -100,8 +100,9 @@ export async function authenticateWithGoogle(credential: string): Promise<UserRo
   let identity: GoogleIdentity | null = null;
   try {
     identity = await verifier(credential, clientId);
-  } catch (error) {
-    console.warn('[google-auth] ID token rechazado:', error instanceof Error ? error.message : error);
+  } catch {
+    // Los errores del verificador pueden incluir el token completo.
+    console.warn('[google-auth] Credencial rechazada.');
     identity = null;
   }
 

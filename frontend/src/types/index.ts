@@ -379,6 +379,7 @@ export interface UserAccount {
 }
 
 export interface CurrentUser {
+  pendingAssignment?: boolean;
   uid: string;
   email: string;
   name: string;

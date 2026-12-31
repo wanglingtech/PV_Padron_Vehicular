@@ -157,7 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Verificación de permisos en el cliente (el backend vuelve a validar).
   const getModulePermission = (moduleId: NavigationTab): ModulePermissionMode => {
     if (!currentUser) return 'none';
-    if (currentUser.role === 'operator' && !currentUser.assignedPadron && currentUser.uid.startsWith('google-')) {
+    if (currentUser.pendingAssignment) {
       return moduleId === 'portal-inicio' ? 'read' : 'none';
     }
     if (isPrivilegedRole(currentUser.role)) return 'write';

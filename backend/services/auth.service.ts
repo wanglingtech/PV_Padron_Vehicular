@@ -7,6 +7,7 @@ export type UserRow = typeof users.$inferSelect;
 
 /** Usuario seguro para devolver al cliente (sin contraseña). */
 export interface PublicUser {
+  pendingAssignment?: boolean;
   id: number;
   uid: string;
   email: string;
@@ -19,6 +20,7 @@ export interface PublicUser {
 
 /** Elimina campos sensibles antes de serializar un usuario. */
 export const toPublicUser = (row: UserRow): PublicUser => ({
+  ...(row.googleSub && row.role === 'operator' && !row.assignedPadron ? { pendingAssignment: true } : {}),
   id: row.id,
   uid: row.uid,
   email: row.email,
