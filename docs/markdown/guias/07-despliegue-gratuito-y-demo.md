@@ -9,6 +9,8 @@ instalación **real** sin mezclar datos.
 
 ---
 
+Para los dos proyectos publicados, consulta [Vercel, Neon Free y Google paso a paso](08-vercel-neon-google.md).
+
 ## Demo pública para Vercel
 
 Importa el repositorio desde la raíz. `vercel.json` ejecuta `npm run build:demo`
