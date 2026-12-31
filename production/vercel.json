@@ -2,6 +2,9 @@
   "installCommand": "cd .. && npm ci",
   "buildCommand": "cd .. && npm run build:client && mv dist production/dist && node_modules/.bin/esbuild backend/app.ts --bundle --platform=node --packages=external --outfile=production/app.cjs",
   "outputDirectory": "dist",
+  "functions": {
+    "api/index.mjs": {"includeFiles": "../node_modules/@napi-rs/canvas*/**"}
+  },
   "rewrites": [
     {"source": "/api/(.*)", "destination": "/api/index"},
     {"source": "/(.*)", "destination": "/index.html"}

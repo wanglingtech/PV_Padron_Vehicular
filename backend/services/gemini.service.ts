@@ -6,7 +6,6 @@
  */
 
 import { GoogleGenAI } from '@google/genai';
-import { PDFParse } from 'pdf-parse';
 import { parsePadronPdfText } from '../utils/padron-pdf-format.ts';
 
 let geminiClient: GoogleGenAI | null = null;
@@ -39,6 +38,7 @@ export async function extractTextFromPdf(fileBase64: string): Promise<string> {
   const cleanBase64 = stripBase64Prefix(fileBase64);
   const buffer = Buffer.from(cleanBase64, 'base64');
 
+  const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: buffer });
   let text = '';
   try {
