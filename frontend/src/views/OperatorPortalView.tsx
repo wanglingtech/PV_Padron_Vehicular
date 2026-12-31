@@ -173,7 +173,9 @@ export const OperatorPortalView: React.FC = () => {
           );
         } else {
           setUnitLoading(false);
-          setUnitError('No hay unidades registradas en el padrón. Registra o importa una unidad primero.');
+          setUnitError(null);
+          setSelectedPadron('');
+          setVehicle(null);
         }
       })
       .catch((err: any) => {
@@ -750,6 +752,14 @@ export const OperatorPortalView: React.FC = () => {
             Cargando ficha de la unidad…
           </p>
         </div>
+      ) : selectorMode && !vehiclesLoading && !vehiclesError && !unitError && !vehicle && !vehiclesList.length ? (
+        <section role="status" className="rounded-2xl border border-slate-300 p-5 dark:border-slate-700">
+          <h2 className="font-semibold">El padrón aún está vacío</h2>
+          <p className="mt-2 text-sm">Registra una unidad o confirma una importación de Excel para consultar la primera ficha.</p>
+          <button type="button" className="mt-3 rounded-xl bg-blue-700 px-4 py-3 text-sm text-white" onClick={handleRetryLoad}>
+            Actualizar listado
+          </button>
+        </section>
       ) : unitError && !vehicle ? (
         <div
           className="rounded-2xl border border-rose-200 bg-rose-50/70 p-6 dark:border-rose-900/60 dark:bg-rose-950/30"

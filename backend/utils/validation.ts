@@ -667,7 +667,11 @@ const importRowSchema = z.object({
   padronNumber: z.string().trim().max(50),
   plate: z.string().trim().max(20),
   brand: z.string().trim().max(120).optional(),
-  modelYear: z.coerce.number().int().min(1950).max(2100).optional(),
+  // Excel y PDF usan 0 para un año ausente. Al actualizar se conserva el anterior.
+  modelYear: z.preprocess(
+    value => value === 0 || value === '0' || value === '' || value == null ? undefined : value,
+    z.coerce.number().int().min(1950, 'El año debe ser 1950 o posterior.').max(2100, 'El año no puede superar 2100.').optional()
+  ),
   engineNumber: z.string().trim().max(120).optional(),
 
   ownerFullName: z.string().trim().max(200).optional(),

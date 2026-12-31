@@ -622,7 +622,7 @@ export async function parseAndPreviewExcel(fileBuffer: Buffer): Promise<ImportPr
     const plate = getVal('plate').toUpperCase().replace(/[^A-Z0-9\-]/g, '');
     const brand = getVal('brand');
     const yearRaw = Number(getVal('modelYear'));
-    const modelYear = !isNaN(yearRaw) && yearRaw >= 1980 && yearRaw <= new Date().getFullYear() + 2 ? yearRaw : 0;
+    const modelYear = Number.isInteger(yearRaw) && yearRaw >= 1950 && yearRaw <= 2100 ? yearRaw : 0;
     const engineNumber = getVal('engineNumber');
 
     // Propietarios
@@ -1092,7 +1092,7 @@ export async function generateExcelExport(vehiclesList: any[]): Promise<Buffer> 
     'N° Padrón': v.padronNumber,
     'Placa': v.plate,
     'Marca': v.brand,
-    'Año': v.modelYear,
+    'Año': v.modelYear || '',
     'N° Motor': v.engineNumber || '',
     'Estado Operativo': v.status || 'ACTIVO',
     'Estado Documental': v.overallStatus?.label || '',
