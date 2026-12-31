@@ -1,6 +1,6 @@
 {
   "installCommand": "cd .. && npm ci",
-  "buildCommand": "cd .. && npm run build:client && mv dist production/dist && node_modules/.bin/esbuild backend/app.ts --bundle --platform=node --packages=external --outfile=production/app.cjs",
+  "buildCommand": "cd .. && npm run build:client && mv dist production/dist && node_modules/.bin/esbuild backend/app.ts --bundle --platform=node --packages=external --alias:exceljs=exceljs/dist/exceljs.min.js --outfile=production/app.cjs",
   "outputDirectory": "dist",
   "functions": {
     "api/index.mjs": {"includeFiles": "../node_modules/@napi-rs/canvas*/**"}
