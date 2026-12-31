@@ -12,7 +12,7 @@ import { listContacts, updateContactPhone } from '../services/contacts.service.t
 
 export function registerPersonRoutes(app: Express): void {
   // Listado de personas registradas
-  app.get('/api/persons', async (req, res) => {
+  app.get('/api/persons', requireAuth, requireModule('personas', 'read'), async (req, res) => {
     try {
       const search = req.query.search as string;
       const status = req.query.status as string;

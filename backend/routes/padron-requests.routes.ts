@@ -20,7 +20,7 @@ import {
 
 export function registerPadronRequestRoutes(app: Express): void {
   // Listar solicitudes
-  app.get('/api/padron-requests', async (_req, res) => {
+  app.get('/api/padron-requests', requireAuth, requireAdmin, async (_req, res) => {
     try {
       const requests = await listPadronChangeRequests();
       res.json(requests);
