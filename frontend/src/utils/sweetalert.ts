@@ -1,27 +1,44 @@
-import Swal from 'sweetalert2';
+import type { SweetAlertOptions } from 'sweetalert2';
+
+// SweetAlert2 pesa decenas de KB y solo se usa al mostrar un diálogo. Se carga
+// bajo demanda para no incluirlo en el bundle inicial; los métodos conservan su
+// firma (los que devuelven promesa la resuelven cuando el módulo está listo).
+type SwalInstance = typeof import('sweetalert2')['default'];
+let swalPromise: Promise<SwalInstance> | null = null;
+
+function loadSwal(): Promise<SwalInstance> {
+  swalPromise ??= import('sweetalert2').then((modulo) => modulo.default);
+  return swalPromise;
+}
 
 // Helper para obtener configuración visual de SweetAlert según el tema activo
-const getThemeProps = () => {
-  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-  return {
-    background: isDark ? '#0f172a' : '#ffffff',
-    color: isDark ? '#f8fafc' : '#0f172a',
-    customClass: {
-      popup: isDark
-        ? 'rounded-2xl shadow-2xl border border-slate-700 bg-slate-900 text-slate-100'
-        : 'rounded-2xl shadow-2xl border border-slate-200 bg-white text-slate-900',
-      title: isDark ? 'text-lg font-bold text-white' : 'text-lg font-bold text-slate-900',
-      htmlContainer: isDark ? 'text-sm text-slate-300' : 'text-sm text-slate-600',
-      confirmButton: 'px-5 py-2.5 rounded-xl font-medium text-white shadow-sm',
-      cancelButton: isDark
-        ? 'px-5 py-2.5 rounded-xl font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700'
-        : 'px-5 py-2.5 rounded-xl font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300',
-    },
-  };
-};
+const getThemeProps = (isDark: boolean) => ({
+  background: isDark ? '#0f172a' : '#ffffff',
+  color: isDark ? '#f8fafc' : '#0f172a',
+  customClass: {
+    popup: isDark
+      ? 'rounded-2xl shadow-2xl border border-slate-700 bg-slate-900 text-slate-100'
+      : 'rounded-2xl shadow-2xl border border-slate-200 bg-white text-slate-900',
+    title: isDark ? 'text-lg font-bold text-white' : 'text-lg font-bold text-slate-900',
+    htmlContainer: isDark ? 'text-sm text-slate-300' : 'text-sm text-slate-600',
+    confirmButton: 'px-5 py-2.5 rounded-xl font-medium text-white shadow-sm',
+    cancelButton: isDark
+      ? 'px-5 py-2.5 rounded-xl font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700'
+      : 'px-5 py-2.5 rounded-xl font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300',
+  },
+});
+
+const isDarkTheme = () =>
+  typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
 // Instancia configurada para el sistema
 export const Alert = {
+  /** Diálogo genérico con opciones completas de SweetAlert2 (carga diferida). */
+  fire: async (options: SweetAlertOptions) => {
+    const Swal = await loadSwal();
+    return Swal.fire(options);
+  },
+
   // Confirmación estándar de acciones sensibles
   confirm: async (options: {
     title: string;
@@ -31,7 +48,8 @@ export const Alert = {
     cancelButtonText?: string;
     confirmButtonColor?: string;
   }): Promise<boolean> => {
-    const theme = getThemeProps();
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     const result = await Swal.fire({
       title: options.title,
       text: options.text,
@@ -56,7 +74,8 @@ export const Alert = {
     text: string;
     confirmButtonText?: string;
   }): Promise<boolean> => {
-    const theme = getThemeProps();
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     const result = await Swal.fire({
       title: options.title,
       text: options.text,
@@ -78,8 +97,9 @@ export const Alert = {
   },
 
   // Mensaje de éxito
-  success: (title: string, text?: string) => {
-    const theme = getThemeProps();
+  success: async (title: string, text?: string) => {
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     return Swal.fire({
       title,
       text,
@@ -95,8 +115,9 @@ export const Alert = {
   },
 
   // Mensaje de error
-  error: (title: string, text?: string) => {
-    const theme = getThemeProps();
+  error: async (title: string, text?: string) => {
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     return Swal.fire({
       title,
       text,
@@ -110,8 +131,9 @@ export const Alert = {
   },
 
   // Mensaje de advertencia
-  warning: (title: string, text?: string) => {
-    const theme = getThemeProps();
+  warning: async (title: string, text?: string) => {
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     return Swal.fire({
       title,
       text,
@@ -125,8 +147,9 @@ export const Alert = {
   },
 
   // Mensaje informativo
-  info: (title: string, text?: string) => {
-    const theme = getThemeProps();
+  info: async (title: string, text?: string) => {
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     return Swal.fire({
       title,
       text,
@@ -140,8 +163,9 @@ export const Alert = {
   },
 
   // Notificación tipo toast no intrusiva
-  toast: (title: string, icon: 'success' | 'info' | 'warning' | 'error' = 'success') => {
-    const theme = getThemeProps();
+  toast: async (title: string, icon: 'success' | 'info' | 'warning' | 'error' = 'success') => {
+    const Swal = await loadSwal();
+    const theme = getThemeProps(isDarkTheme());
     const Toast = Swal.mixin({
       toast: true,
       position: 'top-end',
@@ -162,5 +186,4 @@ export const Alert = {
   },
 };
 
-export default Swal;
-
+export default Alert;

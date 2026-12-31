@@ -29,7 +29,6 @@ import {
   Layers,
   ArrowRight,
 } from 'lucide-react';
-import ExcelJS from 'exceljs';
 import { api } from '../api/client.ts';
 import { useToast } from '../components/common/Toast.tsx';
 
@@ -435,6 +434,8 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
       },
     ];
 
+    // ExcelJS pesa ~900 KB: solo se descarga al pedir la plantilla.
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Plantilla Padrón');
     const encabezados = Object.keys(sampleRows[0]);

@@ -19,7 +19,7 @@ import {
   Trash2,
   FileCheck2,
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import { Alert } from '../utils/sweetalert.ts';
 import { api } from '../api/client.ts';
 import { useToast } from '../components/common/Toast.tsx';
 import { BackupPayload, BackupRestoreResult } from '../types/index.ts';
@@ -186,7 +186,7 @@ export const BackupMigrationView: React.FC = () => {
     if (!parsedBackup) return;
 
     if (restoreMode === 'overwrite') {
-      const result = await Swal.fire({
+      const result = await Alert.fire({
         title: '¿Confirmar SOBRESCRITURA TOTAL?',
         html: `
           <div class="text-left text-sm space-y-2 text-slate-700 dark:text-slate-300">
@@ -206,7 +206,7 @@ export const BackupMigrationView: React.FC = () => {
 
       if (!result.isConfirmed) return;
     } else {
-      const result = await Swal.fire({
+      const result = await Alert.fire({
         title: '¿Iniciar Fusión Segura (Merge)?',
         html: `
           <div class="text-left text-sm space-y-2 text-slate-700 dark:text-slate-300">
@@ -234,7 +234,7 @@ export const BackupMigrationView: React.FC = () => {
       const res = await api.restoreBackup(parsedBackup, restoreMode);
       setRestoreResult(res);
 
-      await Swal.fire({
+      await Alert.fire({
         title: '¡Restauración Completada con Éxito!',
         html: `
           <div class="text-left text-sm space-y-2">
@@ -251,7 +251,7 @@ export const BackupMigrationView: React.FC = () => {
       await fetchStats();
       await fetchAuditLogs();
     } catch (err: any) {
-      await Swal.fire({
+      await Alert.fire({
         title: 'Error durante la Restauración',
         text: err.message || 'Ocurrió un fallo al restaurar los datos.',
         icon: 'error',

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useDebounce } from '../hooks/useDebounce.ts';
 import {
   Users,
   Shield,
@@ -92,6 +93,7 @@ export const UsersView: React.FC = () => {
 
   // Filtros de cuentas
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 250);
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -133,21 +135,24 @@ export const UsersView: React.FC = () => {
     }
   }, [accountModalOpen, roleModalOpen, permissionsModalOpen, deleteModalState.isOpen]);
 
-  // Filtrado de cuentas
-  const filteredAccounts = userAccounts.filter((account) => {
-    const matchSearch =
-      account.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      account.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (account.assignedPadron && account.assignedPadron.toLowerCase().includes(searchQuery.toLowerCase()));
+  // Filtrado de cuentas (la búsqueda se debounce para no recalcular en cada tecla)
+  const filteredAccounts = useMemo(() => {
+    const query = debouncedSearchQuery.toLowerCase();
+    return userAccounts.filter((account) => {
+      const matchSearch =
+        account.name.toLowerCase().includes(query) ||
+        account.email.toLowerCase().includes(query) ||
+        (account.assignedPadron && account.assignedPadron.toLowerCase().includes(query));
 
-    const matchRole = roleFilter === 'ALL' || account.role === roleFilter;
-    const matchStatus =
-      statusFilter === 'ALL' ||
-      (statusFilter === 'ACTIVE' && account.isActive) ||
-      (statusFilter === 'INACTIVE' && !account.isActive);
+      const matchRole = roleFilter === 'ALL' || account.role === roleFilter;
+      const matchStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && account.isActive) ||
+        (statusFilter === 'INACTIVE' && !account.isActive);
 
-    return matchSearch && matchRole && matchStatus;
-  });
+      return matchSearch && matchRole && matchStatus;
+    });
+  }, [userAccounts, debouncedSearchQuery, roleFilter, statusFilter]);
 
   // Paginación para la tabla de cuentas de usuarios
   const [accountsPage, setAccountsPage] = useState(1);
@@ -160,7 +165,7 @@ export const UsersView: React.FC = () => {
   // Resetear a la página 1 cuando cambian los filtros
   useEffect(() => {
     setAccountsPage(1);
-  }, [searchQuery, roleFilter, statusFilter]);
+  }, [debouncedSearchQuery, roleFilter, statusFilter]);
 
   const totalAccounts = filteredAccounts.length;
   const totalAccountPages = Math.max(1, Math.ceil(totalAccounts / accountsPageSize));

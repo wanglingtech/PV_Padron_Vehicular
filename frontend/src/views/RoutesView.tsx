@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import L from 'leaflet';
+import type { LayerGroup, LeafletMouseEvent, Map as LeafletMap } from 'leaflet';
 import {
   Compass,
   MapPin,
@@ -144,6 +144,8 @@ interface RouteMapPickerProps {
   onMapClick: (coordinate: [number, number]) => void;
 }
 
+type LeafletApi = typeof import('leaflet');
+
 const RouteMapPicker: React.FC<RouteMapPickerProps> = ({
   coordinates,
   geofence,
@@ -153,43 +155,73 @@ const RouteMapPicker: React.FC<RouteMapPickerProps> = ({
   onMapClick,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const layerRef = useRef<L.LayerGroup | null>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const layerRef = useRef<LayerGroup | null>(null);
+  const leafletRef = useRef<LeafletApi | null>(null);
   const clickRef = useRef(onMapClick);
+  const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [mapReadyTick, setMapReadyTick] = useState(0);
 
   clickRef.current = onMapClick;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    const map = L.map(containerRef.current, { center: [-12.0465, -77.0425], zoom: 14 });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19,
-    }).addTo(map);
-    const layer = L.layerGroup().addTo(map);
+    let cancelled = false;
+    let map: LeafletMap | null = null;
+    let sizeTimer: number | undefined;
 
-    map.on('click', (event: L.LeafletMouseEvent) => {
-      clickRef.current([event.latlng.lat, event.latlng.lng]);
-    });
+    void (async () => {
+      try {
+        // Leaflet y su CSS (≈150 KB) solo se descargan al abrir el editor de rutas.
+        const [leafletMod] = await Promise.all([
+          import('leaflet'),
+          import('leaflet/dist/leaflet.css'),
+        ]);
+        if (cancelled || !containerRef.current) return;
 
-    mapRef.current = map;
-    layerRef.current = layer;
+        const L = leafletMod.default as unknown as LeafletApi;
+        leafletRef.current = L;
+        map = L.map(containerRef.current, { center: [-12.0465, -77.0425], zoom: 14 });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 19,
+        }).addTo(map);
+        const layer = L.layerGroup().addTo(map);
 
-    // Ajusta el tamaño cuando el contenedor se hace visible.
-    setTimeout(() => map.invalidateSize(), 60);
+        map.on('click', (event: LeafletMouseEvent) => {
+          clickRef.current([event.latlng.lat, event.latlng.lng]);
+        });
+
+        mapRef.current = map;
+        layerRef.current = layer;
+        setMapStatus('ready');
+        setMapReadyTick((tick) => tick + 1);
+
+        // Ajusta el tamaño cuando el contenedor se hace visible.
+        sizeTimer = window.setTimeout(() => map?.invalidateSize(), 60);
+      } catch (error) {
+        if (cancelled) return;
+        console.error('No se pudo cargar el mapa de rutas:', error);
+        setMapStatus('error');
+      }
+    })();
 
     return () => {
-      map.remove();
+      cancelled = true;
+      if (sizeTimer !== undefined) window.clearTimeout(sizeTimer);
+      map?.remove();
       mapRef.current = null;
       layerRef.current = null;
+      leafletRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
-    if (!map || !layer) return;
+    const L = leafletRef.current;
+    if (!map || !layer || !L || mapReadyTick === 0) return;
 
     layer.clearLayers();
 
@@ -234,7 +266,7 @@ const RouteMapPicker: React.FC<RouteMapPickerProps> = ({
     if (allPoints.length > 0) {
       map.fitBounds(L.latLngBounds(allPoints).pad(0.2), { animate: false });
     }
-  }, [coordinates, geofence, stops, color]);
+  }, [mapReadyTick, coordinates, geofence, stops, color]);
 
   return (
     <div className="space-y-2">
@@ -250,10 +282,19 @@ const RouteMapPicker: React.FC<RouteMapPickerProps> = ({
           {mode === 'route' ? 'Clic para añadir al trazado' : 'Clic para añadir un paradero'}
         </span>
       </div>
-      <div
-        ref={containerRef}
-        className="h-64 w-full rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-0"
-      />
+      <div className="relative">
+        <div
+          ref={containerRef}
+          className="h-64 w-full rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden z-0"
+        />
+        {mapStatus !== 'ready' && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-slate-50/80 px-4 text-center text-xs font-semibold text-slate-500 dark:bg-slate-900/80 dark:text-slate-300">
+            {mapStatus === 'loading'
+              ? 'Cargando mapa…'
+              : 'No se pudo cargar el mapa. Revisa tu conexión.'}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

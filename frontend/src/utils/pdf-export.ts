@@ -1,5 +1,4 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import type jsPDF from 'jspdf';
 import {
   defaultCompanyBrand,
   getStoredCompanyBrand,
@@ -10,6 +9,22 @@ import {
 // Se reexportan para no romper las importaciones existentes desde pdf-export.
 export { defaultCompanyBrand, getStoredCompanyBrand, setStoredCompanyBrand };
 export type { CompanyBrandInfo };
+
+// jsPDF + autoTable pesan cientos de KB. Se descargan solo cuando la persona
+// genera o imprime un reporte, no al abrir una vista que importa este módulo.
+type JsPdfConstructor = typeof import('jspdf').default;
+type AutoTableFn = typeof import('jspdf-autotable').default;
+let pdfLibsPromise: Promise<{ jsPDF: JsPdfConstructor; autoTable: AutoTableFn }> | null = null;
+
+function loadPdfLibs() {
+  pdfLibsPromise ??= Promise.all([import('jspdf'), import('jspdf-autotable')]).then(
+    ([jsPdfMod, autoTableMod]) => ({
+      jsPDF: jsPdfMod.default,
+      autoTable: autoTableMod.default,
+    })
+  );
+  return pdfLibsPromise;
+}
 
 export interface PdfOutputOptions {
   /** `true` abre el visor de impresión en vez de descargar el archivo. */
@@ -146,8 +161,9 @@ function addDocumentFooter(doc: jsPDF) {
 }
 
 // 1. Exportar Padrón Vehicular Completo
-export function exportPadronVehicularPDF(vehiclesList: any[], filterLabel?: string, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportPadronVehicularPDF(vehiclesList: any[], filterLabel?: string, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4',
@@ -236,8 +252,9 @@ export function exportPadronVehicularPDF(vehiclesList: any[], filterLabel?: stri
 }
 
 // 2. Exportar Directorio de Personas (Propietarios y Conductores)
-export function exportPersonsDirectoryPDF(personsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportPersonsDirectoryPDF(personsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
@@ -307,8 +324,9 @@ export function exportPersonsDirectoryPDF(personsList: any[], filterLabel?: stri
 }
 
 // 3. Exportar Reporte de Vencimientos / Alertas Documentarias
-export function exportExpirationsReportPDF(expirationsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportExpirationsReportPDF(expirationsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
@@ -372,8 +390,9 @@ export function exportExpirationsReportPDF(expirationsList: any[], filterLabel?:
 }
 
 // 4. Exportar Reporte de Conductores & Curso de Educación Vial Anual (Solicitado expresamente)
-export function exportRoadSafetyCourseReportPDF(driversWithCourse: any[], filterLabel?: string, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportRoadSafetyCourseReportPDF(driversWithCourse: any[], filterLabel?: string, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4',
@@ -471,8 +490,9 @@ export function exportRoadSafetyCourseReportPDF(driversWithCourse: any[], filter
 }
 
 // 4b. Planilla Oficial de Asistencia y Evaluación Presencial (Física) para el Administrador
-export function exportRoadSafetyAttendanceSheetPDF(driversList: any[], courseYear?: number, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportRoadSafetyAttendanceSheetPDF(driversList: any[], courseYear?: number, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
@@ -599,8 +619,9 @@ export function exportRoadSafetyAttendanceSheetPDF(driversList: any[], courseYea
 }
 
 // 5. Exportar Historial de Padrones y Reasignaciones
-export function exportPadronHistoryPDF(historyList: any[], options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportPadronHistoryPDF(historyList: any[], options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
@@ -662,8 +683,9 @@ export function exportPadronHistoryPDF(historyList: any[], options?: PdfOutputOp
 }
 
 // 5b. Exportar Bitácora Detallada de Auditoría y Trazabilidad (Quién, Cuándo y Qué Acción)
-export function exportAuditLogPDF(logsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportAuditLogPDF(logsList: any[], filterLabel?: string, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4',
@@ -773,8 +795,9 @@ export function exportAuditLogPDF(logsList: any[], filterLabel?: string, options
 }
 
 // 6. Exportar Padrón y Directorio Exclusivo de Conductores (con estado ACTIVO / INACTIVO, DNI, Licencia y Unidad)
-export function exportDriversDirectoryPDF(driversList: any[], filterLabel?: string, options?: PdfOutputOptions) {
-  const doc = new jsPDF({
+export async function exportDriversDirectoryPDF(driversList: any[], filterLabel?: string, options?: PdfOutputOptions) {
+  const { jsPDF: JsPDF, autoTable } = await loadPdfLibs();
+  const doc = new JsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4',

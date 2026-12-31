@@ -35,7 +35,6 @@ import {
 } from '../utils/pdf-export.ts';
 import { Alert } from '../utils/sweetalert.ts';
 import { PersonAvatar } from '../components/common/PersonAvatar.tsx';
-import ExcelJS from 'exceljs';
 
 /**
  * Extrae el texto de una celda de ExcelJS (texto enriquecido, hipervínculo,
@@ -346,6 +345,8 @@ export const RoadSafetyCoursesView: React.FC = () => {
       const reader = new FileReader();
       reader.onload = async (evt) => {
         try {
+          // Carga diferida: ExcelJS solo se descarga al leer una planilla.
+          const { default: ExcelJS } = await import('exceljs');
           const workbook = new ExcelJS.Workbook();
           await workbook.xlsx.load(evt.target?.result as ArrayBuffer);
           const firstSheet = workbook.worksheets[0];

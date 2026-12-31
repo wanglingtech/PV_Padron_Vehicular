@@ -79,10 +79,19 @@ export default defineConfig(() => {
         output: {
           // Librerías pesadas en chunks propios: mejor caché entre despliegues
           // y menos peso en la carga inicial.
-          manualChunks: {
-            react: ['react', 'react-dom'],
-            pdf: ['jspdf', 'jspdf-autotable'],
-            excel: ['exceljs'],
+          manualChunks(id) {
+            const normalized = id.replace(/\\/g, '/');
+            // El helper de precarga de Vite lo importa la entrada: si Rollup lo
+            // fusiona con jsPDF, el navegador descarga el PDF al arrancar aunque
+            // nadie exporte. Se aísla en su propio chunk mínimo.
+            if (normalized.endsWith('vite/preload-helper.js')) return 'preload-helper';
+            if (normalized.includes('/node_modules/react/') ||
+                normalized.includes('/node_modules/react-dom/') ||
+                normalized.includes('/node_modules/scheduler/')) return 'react';
+            if (normalized.includes('/node_modules/jspdf/') ||
+                normalized.includes('/node_modules/jspdf-autotable/')) return 'pdf';
+            if (normalized.includes('/node_modules/exceljs/')) return 'excel';
+            return undefined;
           },
         },
       },

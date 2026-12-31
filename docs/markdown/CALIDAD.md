@@ -88,22 +88,29 @@ Ver [`SEGURIDAD.md`](SEGURIDAD.md). Resumen:
 ## 7. Rendimiento
 
 - [x] Code splitting por vista (React.lazy en `App.tsx`).
-- [x] Lazy loading de mapas y librerías pesadas (`leaflet`, `exceljs`, `jspdf`, `recharts`).
+- [x] Lazy loading real de librerías pesadas: `exceljs` solo al generar la plantilla/leer una planilla, `jspdf`/`jspdf-autotable` solo al generar o imprimir un PDF, `leaflet` + su CSS solo al abrir el editor de rutas, `sweetalert2` solo al mostrar un diálogo, `recharts` solo al abrir el panel.
 - [x] Pantalla de carga (`index.html`) con logo, frase y barra de progreso, retirada al primer render.
-- [x] Chunks separados para `react`, `pdf` y `excel` (`vite.config.ts`).
-- [ ] Medir Lighthouse (objetivo: Performance ≥ 90, Accessibility ≥ 90).
-- [ ] Compresión de imágenes antes de subir.
-- [ ] Cache de catálogos y roles.
+- [x] Chunks separados para `react`, `pdf`, `excel` y `preload-helper` (`vite.config.ts`); el helper de precarga aislado evita que el navegador descargue jsPDF al arrancar.
+- [x] Búsquedas con `useDebounce` (padrón, usuarios, contactos, vencimientos, auditoría, cursos) y filtros costosos con `useMemo`.
+- [x] Imágenes del Portal del Operario comprimidas en el cliente antes de subir (`utils/image-compression.ts`).
+- [x] Iconos PWA/Tauri cuantizados/optimizados (logos SVG de 1–1,3 kB; PNG PWA de 2,8–8,8 kB).
+- [x] El service worker solo precarga el shell (entrada, React, CSS, manifiesto e iconos): no descarga PDF, Excel, Leaflet ni Recharts al instalar.
+- [ ] Medir Lighthouse en un despliegue real (objetivo: Performance ≥ 90, Accessibility ≥ 90).
+- [ ] Cache de catálogos y roles entre sesiones.
 
-Medición del build de producción tras el splitting:
+Medición del build de producción (30-12-2026, `npm run build`):
 
-| Chunk | Peso | Cuándo se descarga |
+| Recurso | Peso | Cuándo se descarga |
 | :--- | ---: | :--- |
-| `index` (arranque) | ≈ 489 kB (132 kB gzip) | Siempre |
-| `excel` | ≈ 940 kB (271 kB gzip) | Al abrir Importar/Exportar |
-| `pdf` | ≈ 423 kB (139 kB gzip) | Al generar un PDF |
-| `StatCardsWithCharts` (recharts) | ≈ 422 kB (120 kB gzip) | Al abrir el panel |
-| `VehicleDetailView` (leaflet) | ≈ 220 kB (60 kB gzip) | Al abrir una ficha |
+| `index` + `react` + `preload-helper` + CSS (arranque) | ≈ 589 kB (139 kB gzip) | Siempre |
+| `excel` (ExcelJS) | ≈ 940 kB (271 kB gzip) | Solo al generar la plantilla o leer una planilla Excel |
+| `pdf` + `html2canvas` + `purify` + `index.es` (jsPDF) | ≈ 816 kB (254 kB gzip) | Solo al generar o imprimir un PDF |
+| `StatCardsWithCharts` (recharts) | ≈ 489 kB (139 kB gzip) | Solo al abrir el panel con gráficas |
+| `leaflet-src` + CSS de Leaflet | ≈ 165 kB (59 kB gzip) | Solo al abrir el editor de rutas |
+| `sweetalert2` | ≈ 79 kB (21 kB gzip) | Solo al mostrar un diálogo |
+| `RoutesView` / `OperatorPortalView` / `ImportExportView` | 45 / 52 / 61 kB (11 / 14 / 11 kB gzip) | Al abrir cada vista (React.lazy) |
+
+Antes de esta optimización el arranque descargaba además el chunk de jsPDF (≈ 414 kB) por el helper de precarga de Vite; ahora ningún chunk pesado se descarga hasta que se usa su función.
 
 ---
 

@@ -2,7 +2,6 @@ import './lib/patch-fetch.ts';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
-import 'leaflet/dist/leaflet.css';
 import './index.css';
 import { flushOutbox, listPendingOperations } from './repository/offline/outbox.ts';
 
