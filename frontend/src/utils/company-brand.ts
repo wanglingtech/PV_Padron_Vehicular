@@ -21,6 +21,11 @@ export const defaultCompanyBrand: CompanyBrandInfo = {
 
 // Obtiene la configuración de marca guardada en localStorage o default
 export function getStoredCompanyBrand(): CompanyBrandInfo {
+  if (import.meta.env?.VITE_DEMO_MODE === 'true') return {
+    name: 'Cooperativa Horizonte · Demostración',
+    subtitle: 'Padrón vehicular de prueba',
+    location: 'Ciudad de ejemplo',
+  };
   try {
     const raw = localStorage.getItem('padron_company_brand');
     if (raw) {
@@ -40,6 +45,7 @@ export function getStoredCompanyBrand(): CompanyBrandInfo {
 
 // Guarda la configuración de la empresa
 export function setStoredCompanyBrand(info: CompanyBrandInfo) {
+  if (import.meta.env?.VITE_DEMO_MODE === 'true') return;
   try {
     localStorage.setItem('padron_company_brand', JSON.stringify(info));
   } catch {

@@ -26,7 +26,7 @@ async function startServer() {
       const demo = await createViteServer({
         mode: 'demo',
         cacheDir: 'node_modules/.vite-demo',
-        server: { host: '127.0.0.1', port: 5174, strictPort: true, hmr: false },
+        server: { host: '127.0.0.1', port: 5174, strictPort: true },
       });
       try {
         await demo.listen();

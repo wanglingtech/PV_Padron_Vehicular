@@ -1,0 +1,97 @@
+.pv-login {
+  color-scheme:light;
+  height:100dvh;
+  overflow:auto;
+  display:flex;
+  padding:32px;
+  background:radial-gradient(ellipse at 15% 0,#dceaff,transparent 60%),#eef3fb;
+  color:#172744;
+  font-size:14px;
+}
+.pv-shell {
+  margin:auto;
+  width:min(100%,1020px);
+  display:grid;
+  grid-template-columns:1fr 1.06fr;
+  background:#fff;
+  border-radius:28px;
+  box-shadow:0 32px 80px -30px #14376752,0 3px 12px #1437670d;
+  overflow:hidden;
+}
+.pv-brand {
+  display:flex;
+  flex-direction:column;
+  background:radial-gradient(ellipse at bottom left,#194ea4,transparent 70%),linear-gradient(145deg,#112f61,#091c40 75%);
+  color:white;
+  padding:46px 0 34px;
+  justify-content:space-between;
+}
+.pv-wordmark,.pv-location,.pv-eyebrow,.pv-foot,.pv-field,.pv-between,.pv-demo,.pv-divider,.pv-login button {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.pv-wordmark,.pv-intro,.pv-location {padding-inline:10%}
+.pv-wordmark {font-size:19px;letter-spacing:-.5px;font-weight:700;gap:13px}
+.pv-wordmark img {box-shadow:0 6px 18px #07132955;border-radius:13px}
+.pv-intro {margin:48px 0 8px}
+.pv-eyebrow {color:#89e9de;letter-spacing:2px;font-size:10px;font-weight:750;text-transform:uppercase}
+.pv-eyebrow span {width:24px;height:2px;background:#55e8d2}
+.pv-headline {font-size:clamp(42px,4.3vw,58px);letter-spacing:-.055em;line-height:1.05;font-weight:750;margin:16px 0}
+.pv-headline em {font-style:normal;color:#7edfff}
+.pv-copy {color:#c1d6f7;line-height:1.65;max-width:340px;font-size:15px}
+.pv-map {width:100%;mask-image:linear-gradient(transparent,#000 19%,#000 75%,transparent)}
+.pv-location {font-size:11px;color:#cee1ff;letter-spacing:.5px}
+.pv-panel {align-self:center;padding:48px clamp(32px,5vw,74px)}
+.pv-login .pv-panel h1 {font-size:32px;font-weight:750;letter-spacing:-1.3px;line-height:1.2;color:#112443}
+.pv-company {margin:9px 0 28px;font-size:11px;font-weight:600;letter-spacing:.55px;color:#5c6e89}
+.pv-login label {font-weight:600;font-size:13px}
+.pv-between {justify-content:space-between;margin-top:18px}
+.pv-login button {justify-content:center;cursor:pointer;transition:background .18s,box-shadow .18s,transform .18s}
+.pv-login button:disabled,.pv-demo[aria-disabled=true] {cursor:not-allowed}
+.pv-login :is(button,a):focus-visible {outline:3px solid #599aff;outline-offset:3px}
+.pv-login .pv-forgot {font-size:12px;color:#2159cb;font-weight:600;min-height:auto}
+.pv-forgot:hover {text-decoration:underline}
+.pv-field {border:1px solid #ced9e8;background:#f8fafd;border-radius:12px;margin-top:7px;padding-left:15px;color:#687d99}
+.pv-field:focus-within {box-shadow:0 0 0 4px #2563eb18;background:white;border-color:#3876ee;color:#2159cb}
+.pv-field input {width:0;flex:1;outline:none;height:47px;color:#15284a;background:transparent}
+.pv-field button {width:46px;height:46px}
+.pv-field button:hover {color:#2159cb}
+.pv-submit,.pv-google,.pv-account {width:100%;min-height:48px;border-radius:12px;font-weight:600}
+.pv-submit {background:linear-gradient(105deg,#2366ec,#274bc7);color:white;margin-top:23px;box-shadow:0 7px 16px -5px #235ce870,inset 0 1px #ffffff40}
+.pv-submit:hover:not(:disabled) {transform:translateY(-1px);box-shadow:0 8px 20px -4px #235ce895}
+.pv-divider {font-size:12px;color:#657591;margin:20px 0 16px;gap:14px}
+.pv-divider::before,.pv-divider::after {content:'';height:1px;flex:1;background:#dfe6ef}
+.pv-google {border:1px solid #ced9e8;box-shadow:0 2px 4px #15264b0a;background:white;font-size:13px}
+.pv-google small {background:#edf2f8;color:#516582;font-size:10px;border-radius:6px;padding:3px 6px}
+.pv-google:hover:enabled,.pv-account:hover {background:#f4f8ff}
+.pv-demo,.pv-roles button {color:#1946ac;background:linear-gradient(110deg,#edf4ff,#effbfc);border:1px solid #ccdefc;border-radius:14px;margin-top:15px;padding:14px;font-size:14px;font-weight:700;transition:box-shadow .2s,border-color .2s}
+.pv-demo span {display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:#fff;color:#245fe1;box-shadow:0 3px 10px #1544a81c}
+.pv-demo div {flex:1}
+.pv-demo small {display:block;margin-top:2px;color:#506685;font-size:12px;font-weight:400}
+.pv-demo[href]:hover,.pv-roles button:hover {border-color:#80abfa;box-shadow:0 4px 14px #1d53aa1a}
+.pv-foot {justify-content:center;color:#5b708d;font-size:11px;margin-top:24px;gap:6px}
+.pv-foot svg {color:#088576}
+.pv-notice {padding:12px 14px;margin-bottom:20px;border-radius:12px;background:#fff6dc;color:#854803;font-size:12px;font-weight:700}
+.pv-notice small {font-size:12px;font-weight:400}
+.pv-roles {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pv-roles button {flex-direction:column;font-size:12px;padding:12px 5px;gap:6px}
+.pv-roles button:last-child {background:#edfbf8;color:#06685e;border-color:#a7e7de}
+.pv-account {font-size:13px;color:#2455b0}
+.pv-login [role=alert] {color:#b3213b;font-size:13px;margin-top:10px}
+@media(max-width:850px) {
+  .pv-login {padding:20px 12px}
+  .pv-shell {display:block;max-width:470px;border-radius:20px}
+  .pv-brand {padding:20px 0;position:relative;overflow:hidden}
+  .pv-map {position:absolute;width:190px;right:-60px;top:-21px;opacity:.65}
+  .pv-intro,.pv-location {display:none}
+  .pv-wordmark {padding:0 6%;position:relative;z-index:1;font-size:17px}
+  .pv-wordmark img {width:38px;height:38px}
+  .pv-panel {padding:27px 6%}
+  .pv-login .pv-panel h1 {font-size:27px}
+  .pv-company {margin-bottom:20px;font-size:10px}
+  .pv-google {gap:6px;font-size:12px;flex-wrap:wrap}
+  .pv-field input {font-size:16px}
+  .pv-demo {padding:10px}
+  .pv-demo small {font-size:11px}
+}

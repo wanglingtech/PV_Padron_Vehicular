@@ -42,6 +42,7 @@ export default defineConfig({
         // Cámara simulada y permiso automático: permite probar de verdad el
         // flujo getUserMedia → captura → compresión → subida en CI sin hardware.
         launchOptions: {
+          executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
           args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
         },
       },

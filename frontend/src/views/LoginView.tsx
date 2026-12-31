@@ -1,158 +1,100 @@
 import React, { useState } from 'react';
-import { Lock, Mail, CarFront, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, MapPin, ShieldCheck, LoaderCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { getStoredCompanyBrand } from '../utils/company-brand.ts';
-import { Alert } from '../utils/sweetalert.ts';
 import { LoginOptions } from '../components/LoginOptions.tsx';
+import './login.css';
 
-interface LoginViewProps {
-  onSuccessLogin?: () => void;
-  /** Abre el flujo de restablecimiento de contraseña por correo. */
-  onForgotPassword?: () => void;
+function RouteArtwork() {
+  return <svg className="pv-map" viewBox="0 0 480 290" aria-hidden="true">
+    <defs>
+      <pattern id="streets" width="104" height="70" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
+        <path d="M0 0H104V70H0Z M36 0V70M72 0V70M0 35H104" stroke="#80adff" strokeWidth="1" fill="none"/>
+      </pattern>
+      <linearGradient id="road"><stop stopColor="#5490ff"/><stop offset="1" stopColor="#4df5d2"/></linearGradient>
+    </defs>
+    <rect width="480" height="290" fill="url(#streets)" opacity=".16"/>
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path stroke="#416ca4" opacity=".44" strokeWidth="6" d="M-6 74L117 124L324 14L500 86M80 300L42 228L236 125L317 280M343 0L397 102L500 144M-10 184L174 259L500 86"/>
+      <defs><path id="trip" d="M71 211L164 162L205 178L295 130L269 81L335 46L395 70"/></defs>
+      <use href="#trip" stroke="#071b3c" strokeWidth="12"/>
+      <use href="#trip" stroke="url(#road)" strokeWidth="5"/>
+    </g>
+    {[[71,211],[164,162],[295,130],[395,70]].map(([x,y],i)=><g key={x} transform={`translate(${x} ${y})`}>
+      <circle r={i===3?22:13} fill={i===3?'#4df5d2':'#6bafff'} opacity=".21"/>
+      <circle r={i===3?8:5} stroke="white" strokeWidth="3" fill={i===3?'#11b9a9':'#3475ff'}/>
+    </g>)}
+    <g transform="translate(244 157) rotate(-28)">
+      <circle r="31" fill="#377cff" opacity=".25"/>
+      <circle r="20" fill="#2667fc" stroke="white" strokeWidth="2.5"/>
+      <path d="M-9-10L13 0L-9 10L-4 0Z" fill="white"/>
+    </g>
+  </svg>;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({
-  onSuccessLogin,
-  onForgotPassword,
-}) => {
-  const { login } = useAuth();
-  const company = getStoredCompanyBrand();
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+export function LoginView({onSuccessLogin,onForgotPassword}:{
+  onSuccessLogin?:()=>void;
+  onForgotPassword?:()=>void;
+}) {
+  const {login}=useAuth();
+  const [visible,setVisible]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const company=getStoredCompanyBrand();
+  const demo=import.meta.env.VITE_DEMO_MODE==='true';
+  async function submit(e:React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
-    if (!email.trim() || !password.trim()) {
-      Alert.error('Campos requeridos', 'Por favor ingrese su correo electrónico y contraseña.');
-      return;
-    }
-
-    setIsLoading(true);
+    const data=new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
     try {
-      const user = await login(email.trim(), password);
-      Alert.toast(`Bienvenido, ${user.name}`, 'success');
+      await login(String(data.get('email')).trim(),String(data.get('password')));
       onSuccessLogin?.();
-    } catch (error) {
-      Alert.error(
-        'No se pudo iniciar sesión',
-        error instanceof Error ? error.message : 'Correo o contraseña incorrectos.'
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-900 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none" />
-
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xl shadow-blue-500/20 ring-4 ring-blue-500/20">
-            <CarFront size={32} />
-          </div>
-          <h2 className="mt-4 text-xl font-bold tracking-tight text-white sm:text-2xl">
-            {company.name}
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {company.subtitle} · {company.location}
-          </p>
+    } catch (err) {
+      setError(err instanceof Error?err.message:'No se pudo iniciar sesión.');
+    } finally { setBusy(false); }
+  }
+  return <main className="pv-login">
+    <div className="pv-shell">
+      <aside className="pv-brand">
+        <div className="pv-wordmark"><img src="/logo.svg" alt="" width="44" height="44"/>Padrón Vehicular</div>
+        <div className="pv-intro">
+          <p className="pv-eyebrow"><span/> Gestión de transporte</p>
+          <p className="pv-headline">Tu flota, en un<br/><em>solo lugar.</em></p>
+          <p className="pv-copy">Consulta unidades, organiza rutas y mantén al día la documentación de tus conductores.</p>
         </div>
-
-        <div className="mt-8 bg-slate-800/90 backdrop-blur-md px-6 py-8 shadow-2xl rounded-2xl sm:px-10 border border-slate-700/80">
-          <div className="mb-6 text-center">
-            <h3 className="text-sm font-semibold text-white">Iniciar sesión</h3>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              Accede con la cuenta institucional asignada por el administrador.
-            </p>
+        <RouteArtwork/>
+        <div className="pv-location"><MapPin size={16}/>{company.location}</div>
+      </aside>
+      <section className="pv-panel">
+        {demo && <div className="pv-notice">MODO DEMO · DATOS FICTICIOS<br/><small>Los cambios se reinician al recargar. Usa solo datos de prueba.</small></div>}
+        <h1>Iniciar sesión</h1>
+        <p className="pv-company">{company.name}</p>
+        <form onSubmit={submit}>
+          <label htmlFor="login-email">Correo electrónico</label>
+          <div className="pv-field">
+            <Mail size={18}/>
+            <input id="login-email" name="email" autoComplete="email" type="email" required placeholder="tu@correo.com"/>
           </div>
-
-          <LoginOptions onSuccess={onSuccessLogin} />
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="login-email"
-                className="block text-xs font-medium text-slate-300"
-              >
-                Correo Electrónico
-              </label>
-              <div className="relative mt-1">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 dark:text-slate-400">
-                  <Mail size={16} />
-                </div>
-                <input
-                  id="login-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                  placeholder="usuario@transporte.pe"
-                  className="block w-full rounded-xl border border-slate-600 bg-slate-900/60 pl-10 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-medium text-slate-300"
-              >
-                Contraseña
-              </label>
-              <div className="relative mt-1">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 dark:text-slate-400">
-                  <Lock size={16} />
-                </div>
-                <input
-                  id="login-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className="block w-full rounded-xl border border-slate-600 bg-slate-900/60 pl-10 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-slate-900/50 p-3 text-xs text-slate-400 border border-slate-700/60">
-              <p className="font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
-                <ShieldCheck size={13} className="text-blue-400" />
-                Sesión protegida
-              </p>
-              <p className="text-[11px] leading-relaxed">
-                La sesión se guarda en una cookie HttpOnly y el servidor valida el rol y los
-                permisos en cada petición.
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 px-4 text-sm font-semibold text-white shadow-md shadow-blue-600/30 transition-all hover:bg-blue-500 disabled:opacity-50"
-            >
-              <span>{isLoading ? 'Ingresando...' : 'Ingresar al sistema'}</span>
-              <ArrowRight size={16} />
+          <div className="pv-between">
+            <label htmlFor="login-password">Contraseña</label>
+            {!demo && <button type="button" className="pv-forgot" onClick={onForgotPassword}>¿La olvidaste?</button>}
+          </div>
+          <div className="pv-field">
+            <LockKeyhole size={18}/>
+            <input id="login-password" name="password" autoComplete="current-password" type={visible?'text':'password'} required placeholder="••••••••"/>
+            <button type="button" aria-label={visible?'Ocultar contraseña':'Mostrar contraseña'} onClick={()=>setVisible(!visible)}>
+              {visible?<EyeOff size={18}/>:<Eye size={18}/>}
             </button>
-          </form>
-
-          <p className="mt-6 text-center text-[10px] text-slate-500 dark:text-slate-400">
-            ¿Olvidaste tu contraseña?{' '}
-            <button
-              type="button"
-              onClick={onForgotPassword}
-              className="font-medium text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors"
-            >
-              Restablecer con mi correo
-            </button>
-          </p>
-        </div>
-      </div>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <button type="submit" className="pv-submit" disabled={busy}>
+            {busy?<><LoaderCircle className="animate-spin" size={18}/>Ingresando…</>:<>Ingresar al sistema <ArrowRight size={18}/></>}
+          </button>
+        </form>
+        <LoginOptions onSuccess={onSuccessLogin}/>
+        {!demo && <p className="pv-foot"><ShieldCheck size={15}/> Acceso protegido por permisos de usuario</p>}
+      </section>
     </div>
-  );
-};
+  </main>;
+}

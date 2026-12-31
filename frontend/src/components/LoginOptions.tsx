@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {api} from '../api/client.ts';
+import {ArrowUpRight, CirclePlay, CarFront, ShieldCheck, ChevronDown, UserRound, CodeXml} from 'lucide-react';
 import {useAuth} from '../context/AuthContext.tsx';
 import type {AuthProvidersResponse} from '../types/index.ts';
 
@@ -48,26 +49,33 @@ export function LoginOptions({onSuccess}:{onSuccess?:()=>void}) {
     }).catch(()=>{if(active)setError('No se pudo cargar Google. Usa el acceso por correo.');});
     return ()=>{active=false;};
   },[demo]);
-  const style='block w-full rounded-lg bg-white text-slate-900 p-2 text-sm font-semibold hover:bg-slate-100 disabled:opacity-60';
-  return <div className="mb-5 space-y-2 text-center text-sm text-white">
+  const available=/^https:\/\//.test(url) || (import.meta.env.DEV && url==='http://127.0.0.1:5174');
+  return <div>
+    <div className="pv-divider">o continúa con</div>
+    <div ref={button} className="flex justify-center"/>
+    {(demo || !provider?.enabled) && <button className="pv-google" disabled={!demo} aria-expanded={demo?choose:undefined} onClick={()=>setChoose(!choose)}>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.09-1.92 3.27-4.75 3.27-8.1Z"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z"/>
+        <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.15a11 11 0 0 0 0 9.88Z"/>
+        <path fill="#EA4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.56 10.56 0 0 0 12 1 11 11 0 0 0 2.15 7.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/>
+      </svg>
+      Continuar con Google
+      {demo?<><small>Simulado</small><ChevronDown size={15}/></>:<small>{provider?'Sin configurar':'Cargando'}</small>}
+    </button>}
     {demo ? <>
-      <strong className="text-amber-300">MODO DEMO · DATOS FICTICIOS</strong>
-      <p className="text-xs">Todo se reinicia al recargar. No uses datos reales.</p>
-      <div className="flex gap-2">
-        <button className={style} onClick={()=>finish(login('admin@transporte.pe','admin123'))}>Demo administrador</button>
-        <button className={style} onClick={()=>finish(login('operador@transporte.pe','operador123'))}>Demo operario</button>
+      {choose && provider?.demoAccounts?.map(a=><button key={a.email} className="pv-account"
+        onClick={()=>finish(loginWithGoogle(`demo-google:${a.email}`))}>
+        {a.name==='Visitante'?<UserRound size={17}/>:<CodeXml size={17}/>}{a.name} · {a.roleLabel}</button>)}
+      <div className="pv-roles">
+        <button onClick={()=>finish(login('admin@transporte.pe','admin123'))}><ShieldCheck/>Demo administrador</button>
+        <button onClick={()=>finish(login('operador@transporte.pe','operador123'))}><CarFront/>Demo operario</button>
       </div>
-      <button className={style} aria-expanded={choose} onClick={()=>setChoose(!choose)}>Continuar con Google (simulado)</button>
-      {choose && provider?.demoAccounts?.map(a=><button key={a.email} className={style}
-        onClick={()=>finish(loginWithGoogle(`demo-google:${a.email}`))}>{a.name} · {a.roleLabel}</button>)}
-    </> : <>
-      {/^https:\/\//.test(url) || (import.meta.env.DEV && url==='http://127.0.0.1:5174')
-        ? <a className={style} href={url} target="_blank" rel="noopener noreferrer">Explorar demo</a>
-        : <button disabled className={style}>Demo sin configurar</button>}
-      <div ref={button} className="flex justify-center"/>
-      {!provider?.enabled && <button className={style} disabled>Continuar con Google · {provider?'sin configurar':'consultando…'}</button>}
-    </>}
-    {error && <p role="alert" className="text-amber-300">{error}</p>}
-    <p className="pt-2 text-xs text-slate-300">O accede con tu correo y contraseña</p>
+    </> : <a className="pv-demo" href={available?url:undefined} aria-disabled={!available} target="_blank" rel="noopener noreferrer">
+      <span><CirclePlay size={22}/></span>
+      <div>Explorar demo<small>{available?'Prueba el sistema con datos ficticios':'Demo pendiente de configuración'}</small></div>
+      {available && <ArrowUpRight size={19}/>}
+    </a>}
+    {error && <p role="alert">{error}</p>}
   </div>;
 }

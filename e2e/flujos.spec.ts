@@ -18,9 +18,9 @@ const OPERADOR = { email: 'operador@transporte.pe', password: 'operador123' };
 async function iniciarSesion(page: Page, cuenta = ADMIN) {
   await page.goto('/');
   await page.getByLabel('Correo Electrónico').fill(cuenta.email);
-  await page.getByLabel('Contraseña').fill(cuenta.password);
+  await page.getByLabel('Contraseña', { exact: true }).fill(cuenta.password);
   await page.getByRole('button', { name: 'Ingresar al sistema' }).click();
-  await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('main:not(.pv-login)')).toBeVisible({ timeout: 20_000 });
 }
 
 /** Espera a que el sidebar haya cargado los módulos. */
@@ -64,13 +64,10 @@ test.describe('Acceso y sesión', () => {
   test('una contraseña incorrecta muestra un error y no entra', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Correo Electrónico').fill(ADMIN.email);
-    await page.getByLabel('Contraseña').fill('contraseña-incorrecta');
+    await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-incorrecta');
     await page.getByRole('button', { name: 'Ingresar al sistema' }).click();
 
-    // SweetAlert muestra el error y deja el resto de la página en aria-hidden,
-    // así que primero se cierra el diálogo y luego se comprueba el login.
-    await expect(page.getByText('No se pudo iniciar sesión')).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByRole('alert')).toContainText('Correo o contraseña incorrectos', { timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Ingresar al sistema' })).toBeVisible();
   });
 
