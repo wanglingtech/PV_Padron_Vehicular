@@ -1,10 +1,10 @@
-name: Escritorio
+name: Escritorio y Android
 
 # Compila los instaladores de Tauri y, al subir un tag `v*`, publica un GitHub
 # Release firmado con `latest.json` para el actualizador.
 #
 # - En ejecución manual (`workflow_dispatch`) solo compila y sube artefactos a
-#   Actions: no firma ni publica nada.
+#   Actions: Android se firma en main, sin publicar una versión.
 # - Secretos necesarios SOLO al publicar un tag:
 #     TAURI_SIGNING_PRIVATE_KEY           contenido de la clave privada del updater
 #     TAURI_SIGNING_PRIVATE_KEY_PASSWORD  contraseña de esa clave
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: 'URL de la API que usará la app (vacío = mismo origen)'
+        description: 'URL HTTPS de la API (vacío = variable VITE_API_BASE_URL del repositorio)'
         required: false
         default: ''
   push:
@@ -34,7 +34,8 @@ env:
   CARGO_TERM_COLOR: always
   # Se incrusta en el build. Sin valor, la app usa rutas relativas (solo útil en
   # desarrollo con el mismo origen).
-  VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || '' }}
+  VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || vars.VITE_API_BASE_URL }}
+  VITE_DEMO_URL: ${{ vars.VITE_DEMO_URL }}
   # Variables ficticias: el build no se conecta a la base de datos.
   SQL_HOST: localhost
   SQL_PORT: '5432'
@@ -226,7 +227,7 @@ jobs:
     name: macOS arm64 (DMG + updater)
     # Runner Apple Silicon (arm64). El DMG se publica como descarga manual; la
     # entrada `darwin-aarch64` de latest.json usa el .app.tar.gz firmado.
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     permissions:
       contents: read
@@ -306,10 +307,67 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  android:
+    name: Android ARM64 (APK y AAB)
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+      - name: Preparar Android y compilar
+        run: |
+          set -euo pipefail
+          [[ "$VITE_API_BASE_URL" == https://* ]] || { echo "::error::Configura VITE_API_BASE_URL con la URL HTTPS del servidor real"; exit 1; }
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          test -d "$NDK_HOME/toolchains"
+          npm ci
+          npx --no-install tauri android init --ci --skip-targets-install
+          cp -R src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
+          npx --no-install tauri android build --ci --target aarch64 --apk --aab
+      - name: Firmar y verificar ambos paquetes
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/upload.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$STORE" | base64 -d > "$key"
+          unset STORE
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          out=src-tauri/gen/android/app/build/outputs
+          apk="$(find "$out/apk" -name '*release-unsigned.apk' -print -quit)"
+          bundle="$(find "$out/bundle" -name '*.aab' -print -quit)"
+          test -f "$apk" && test -f "$bundle"
+          mkdir signed
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias padron --ks-pass env:STORE_PASS --out signed/padron-arm64.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose signed/padron-arm64.apk
+          jarsigner -keystore "$key" -storepass:env STORE_PASS -signedjar signed/padron-arm64.aab "$bundle" padron
+          jarsigner -verify signed/padron-arm64.aab
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: padron-android-arm64
+          path: |
+            signed/*.apk
+            signed/*.aab
+          if-no-files-found: error
+
   publish:
     name: Publicar GitHub Release firmado
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos]
+    needs: [windows, linux, macos, android]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Único job con permiso de escritura; no compila ni recibe secretos de firma.
@@ -356,6 +414,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --darwin-arch aarch64 \
             --notes-file "$NOTES_FILE"
+          cp release-assets/padron-arm64.{apk,aab} release-upload/
 
       # Se crea como borrador y se publica recién cuando todos los archivos y
       # latest.json están cargados: `/releases/latest` nunca apunta a un release

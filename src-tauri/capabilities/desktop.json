@@ -1,0 +1,7 @@
+{
+  "identifier": "desktop-updates",
+  "description": "Actualizaciones firmadas solo en escritorio",
+  "platforms": ["windows", "linux", "macOS"],
+  "windows": ["main"],
+  "permissions": ["updater:default", "process:allow-restart"]
+}

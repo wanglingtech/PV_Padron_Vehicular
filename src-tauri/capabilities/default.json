@@ -7,8 +7,6 @@
   ],
   "permissions": [
     "core:default",
-    "sql:default",
-    "updater:default",
-    "process:allow-restart"
+    "sql:default"
   ]
 }

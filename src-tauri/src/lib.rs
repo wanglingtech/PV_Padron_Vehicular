@@ -8,15 +8,17 @@
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
-        .plugin(tauri_plugin_sql::Builder::default().build())
+        .plugin(tauri_plugin_sql::Builder::default().build());
+    #[cfg(desktop)]
+    let app = app
         // Actualizador firmado: la clave pública y el endpoint viven en
         // `tauri.conf.json` → `plugins.updater`. La clave privada solo se usa
         // al firmar releases (nunca se guarda en el repositorio).
         .plugin(tauri_plugin_updater::Builder::new().build())
         // `relaunch()` tras instalar una actualización en macOS/Linux.
-        .plugin(tauri_plugin_process::init())
-        .run(tauri::generate_context!())
+        .plugin(tauri_plugin_process::init());
+    app.run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Tauri");
 }
