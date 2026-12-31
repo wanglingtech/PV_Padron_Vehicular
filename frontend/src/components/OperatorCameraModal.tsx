@@ -1,6 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Camera, Image as ImageIcon, RefreshCw, SwitchCamera, X } from 'lucide-react';
 import { canvasToJpegBlob, describeCameraError } from '../utils/image-compression.ts';
+import {
+  getOppositeFacing,
+  pickNextCamera,
+  resolveCurrentFacing,
+  type CameraDeviceInfo,
+  type CameraFacing,
+} from '../utils/camera.ts';
 
 interface OperatorCameraModalProps {
   /** Nombre del documento que se va a capturar (p. ej. "DNI Frontal"). */
@@ -12,12 +19,38 @@ interface OperatorCameraModalProps {
   onClose: () => void;
 }
 
+interface CameraRequest {
+  /** Si se conoce, fuerza una cámara concreta (cambio frontal ↔ trasera real). */
+  deviceId?: string;
+  facingMode: CameraFacing;
+  /** Contador para reintentar/iniciar de nuevo aunque las restricciones no cambien. */
+  nonce: number;
+}
+
+function isConstraintFallbackError(error: unknown): boolean {
+  const name =
+    typeof error === 'object' && error !== null && 'name' in error
+      ? String((error as { name?: unknown }).name || '')
+      : '';
+  return (
+    name === 'OverconstrainedError' ||
+    name === 'NotFoundError' ||
+    name === 'DevicesNotFoundError'
+  );
+}
+
 /**
- * Cámara en vivo con `getUserMedia` para el Portal del Operario (escritorio/PC).
+ * Cámara en vivo con `getUserMedia` para el Portal del Operario (PC, tablet y
+ * celular).
  *
  * - Pide permiso al navegador y muestra errores entendibles si se deniega, no
- *   hay cámara o está ocupada.
- * - Permite alternar cámara trasera/frontal.
+ *   hay cámara o está ocupada; permite reintentar en cualquier momento.
+ * - En celulares/tablets alterna de verdad entre cámara trasera y frontal:
+ *   tras obtener permiso enumera los dispositivos `videoinput` y cambia por
+ *   `deviceId` (prefiriendo la orientación opuesta). Si no puede enumerarlos,
+ *   recurre a `facingMode: { ideal }`.
+ * - Si la cámara se interrumpe (otra app, bloqueo de pantalla, pestaña en
+ *   segundo plano) muestra el aviso y se reinicia al volver o con «Reintentar».
  * - Al cerrar o desmontar siempre detiene las pistas de la cámara.
  * - Ofrece "Elegir archivo" como alternativa si no hay cámara disponible.
  */
@@ -29,8 +62,11 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
-  const [retryKey, setRetryKey] = useState(0);
+  const [request, setRequest] = useState<CameraRequest>({ facingMode: 'environment', nonce: 0 });
+  const [devices, setDevices] = useState<CameraDeviceInfo[]>([]);
+  const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
+  const [activeFacing, setActiveFacing] = useState<CameraFacing>('environment');
+  const [facingDetected, setFacingDetected] = useState(false);
   const [starting, setStarting] = useState(true);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,37 +90,48 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
   useEffect(() => {
     let cancelled = false;
     let stream: MediaStream | null = null;
+    let currentTrack: MediaStreamTrack | null = null;
+    let onTrackEnded: (() => void) | null = null;
+
     setStarting(true);
     setReady(false);
     setError(null);
 
     const start = async () => {
       const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
-      if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+      if (
+        !mediaDevices ||
+        typeof mediaDevices.getUserMedia !== 'function' ||
+        typeof mediaDevices.enumerateDevices !== 'function'
+      ) {
         setError(describeCameraError(new TypeError('getUserMedia no disponible')));
         setStarting(false);
         return;
       }
 
       try {
-        try {
-          stream = await mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facingMode } },
-            audio: false,
-          });
-        } catch (firstError) {
-          const name = (firstError as { name?: string } | null)?.name || '';
-          // Si la cámara elegida no existe o no soporta la restricción, usa cualquiera.
-          if (
-            name === 'OverconstrainedError' ||
-            name === 'NotFoundError' ||
-            name === 'DevicesNotFoundError'
-          ) {
-            stream = await mediaDevices.getUserMedia({ video: true, audio: false });
-          } else {
-            throw firstError;
+        // 1. Intenta la cámara pedida (por deviceId si venimos de "Cambiar cámara").
+        //    Si la restricción no se puede cumplir, prueba facingMode y luego cualquiera.
+        const attempts: MediaStreamConstraints[] = [];
+        if (request.deviceId) {
+          attempts.push({ video: { deviceId: { exact: request.deviceId } }, audio: false });
+          attempts.push({ video: { facingMode: { ideal: request.facingMode } }, audio: false });
+        } else {
+          attempts.push({ video: { facingMode: { ideal: request.facingMode } }, audio: false });
+        }
+        attempts.push({ video: true, audio: false });
+
+        let lastError: unknown = null;
+        for (const constraints of attempts) {
+          try {
+            stream = await mediaDevices.getUserMedia(constraints);
+            break;
+          } catch (attemptError) {
+            lastError = attemptError;
+            if (!isConstraintFallbackError(attemptError)) throw attemptError;
           }
         }
+        if (!stream) throw lastError ?? new Error('No se obtuvo ningún flujo de cámara.');
 
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
@@ -92,6 +139,56 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
         }
 
         streamRef.current = stream;
+        currentTrack = stream.getVideoTracks()[0] ?? null;
+
+        // 2. Con permiso concedido las etiquetas ya son legibles: enumeramos para
+        //    poder alternar entre cámara trasera y frontal por `deviceId`.
+        let listed: MediaDeviceInfo[] = [];
+        try {
+          const allDevices = await mediaDevices.enumerateDevices();
+          listed = allDevices.filter((device) => device.kind === 'videoinput');
+        } catch {
+          // Si el navegador no permite enumerar, el cambio usará facingMode.
+        }
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        const normalized: CameraDeviceInfo[] = listed.map((device) => ({
+          deviceId: device.deviceId || '',
+          label: device.label || '',
+        }));
+        setDevices(normalized);
+
+        const settings = (currentTrack?.getSettings?.() ?? {}) as MediaTrackSettings & {
+          facingMode?: string;
+        };
+        const currentId = settings.deviceId || request.deviceId || null;
+        const currentLabel =
+          normalized.find((device) => device.deviceId === currentId)?.label ||
+          currentTrack?.label ||
+          '';
+        const detected = resolveCurrentFacing({
+          settingsFacing: settings.facingMode ?? null,
+          deviceLabel: currentLabel,
+        });
+        const resolvedFacing = detected ?? request.facingMode;
+
+        setActiveDeviceId(currentId);
+        setActiveFacing(resolvedFacing);
+        setFacingDetected(detected !== null);
+
+        // 3. Si el sistema interrumpe la pista (llamada, otra app, suspensión),
+        //    avisamos y dejamos que el usuario reintente.
+        onTrackEnded = () => {
+          if (cancelled) return;
+          setReady(false);
+          setError(
+            'La cámara se interrumpió (puede estar en uso por otra aplicación o el sistema la suspendió). Pulsa «Reintentar» para actualizarla.'
+          );
+        };
+        currentTrack?.addEventListener('ended', onTrackEnded);
+
         const video = videoRef.current;
         if (video) {
           video.srcObject = stream;
@@ -113,12 +210,55 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
 
     return () => {
       cancelled = true;
+      if (currentTrack && onTrackEnded) {
+        currentTrack.removeEventListener('ended', onTrackEnded);
+      }
       stream?.getTracks().forEach((track) => track.stop());
       if (streamRef.current === stream) streamRef.current = null;
       const video = videoRef.current;
-      if (video) video.srcObject = null;
+      if (video && video.srcObject === stream) video.srcObject = null;
     };
-  }, [facingMode, retryKey]);
+  }, [request]);
+
+  // Al volver a la pestaña/app en móvil, los navegadores suelen pausar la
+  // cámara: si la pista murió o quedó silenciada, la reiniciamos.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      const stream = streamRef.current;
+      if (!stream) return;
+      const track = stream.getVideoTracks()[0];
+      if (!track || track.readyState === 'ended' || track.muted) {
+        setRequest((prev) => ({ ...prev, nonce: prev.nonce + 1 }));
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
+
+  const usableDevices = devices.filter(
+    (device) =>
+      Boolean(device.deviceId) && device.deviceId !== 'default' && device.deviceId !== 'communication'
+  );
+  // Con una sola cámara detectada no tiene sentido "Cambiar cámara". Si aún no
+  // se pudo enumerar (`usableDevices.length === 0`), se permite intentar el
+  // cambio por facingMode.
+  const canSwitchCamera = usableDevices.length !== 1;
+  const nextFacing = getOppositeFacing(activeFacing ?? request.facingMode);
+
+  const retryCamera = useCallback(() => {
+    setRequest((prev) => ({ ...prev, nonce: prev.nonce + 1 }));
+  }, []);
+
+  const switchCamera = () => {
+    if (starting || capturing || !canSwitchCamera) return;
+    const next = pickNextCamera(devices, activeDeviceId, activeFacing);
+    setRequest((prev) =>
+      next
+        ? { deviceId: next.deviceId, facingMode: next.facing, nonce: prev.nonce + 1 }
+        : { deviceId: undefined, facingMode: getOppositeFacing(activeFacing), nonce: prev.nonce + 1 }
+    );
+  };
 
   const handleCapture = async () => {
     const video = videoRef.current;
@@ -145,19 +285,20 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
     }
   };
 
-  const switchCamera = () => {
-    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
-  };
+  const switchDisabled = starting || capturing || !canSwitchCamera;
+  const switchTitle = !canSwitchCamera
+    ? 'Solo se detectó una cámara en este dispositivo'
+    : `Cambiar a cámara ${nextFacing === 'user' ? 'frontal' : 'trasera'}`;
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-2 backdrop-blur-xs sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Cámara para ${label}`}
     >
-      <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
+      <div className="flex max-h-[96dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-700 px-4 py-3">
           <div className="flex items-center gap-2">
             <Camera size={18} className="text-amber-400" />
             <span className="text-sm font-bold">Tomar foto · {label}</span>
@@ -172,7 +313,7 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
           </button>
         </div>
 
-        <div className="relative flex aspect-4/3 w-full items-center justify-center overflow-hidden bg-black">
+        <div className="relative flex aspect-4/3 max-h-[60dvh] w-full shrink-0 items-center justify-center overflow-hidden bg-black">
           <video
             ref={videoRef}
             autoPlay
@@ -181,24 +322,37 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
             className={`h-full w-full object-contain ${error || starting ? 'opacity-30' : 'opacity-100'}`}
           />
 
+          {ready && !error && facingDetected && usableDevices.length > 1 && (
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+              <SwitchCamera size={12} className="text-amber-400" />
+              {activeFacing === 'user' ? 'Cámara frontal' : 'Cámara trasera'}
+            </span>
+          )}
+
           {starting && !error && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center" role="status">
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center"
+              role="status"
+            >
               <RefreshCw size={26} className="animate-spin text-amber-400" />
-              <p className="text-xs font-medium text-slate-200">Solicitando permiso de cámara…</p>
+              <p className="text-xs font-medium text-slate-200">Iniciando cámara…</p>
               <p className="max-w-xs text-[11px] text-slate-400">
-                Si el navegador muestra una solicitud de permiso, elige «Permitir».
+                Si el navegador solicita permiso, elige «Permitir».
               </p>
             </div>
           )}
 
           {error && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/90 p-6 text-center" role="alert">
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/90 p-4 text-center sm:p-6"
+              role="alert"
+            >
               <AlertTriangle size={30} className="text-amber-400" />
               <p className="max-w-md text-xs leading-relaxed text-slate-200">{error}</p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setRetryKey((k) => k + 1)}
+                  onClick={retryCamera}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400"
                 >
                   <RefreshCw size={13} />
@@ -217,25 +371,37 @@ export const OperatorCameraModal: React.FC<OperatorCameraModalProps> = ({
           )}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-slate-700 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-slate-700 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <button
             type="button"
             onClick={onChooseFile}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800"
+            className="order-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 sm:order-1"
           >
             <ImageIcon size={14} />
             Elegir archivo en su lugar
           </button>
 
-          <div className="flex items-center justify-center gap-2">
+          <div className="order-1 flex flex-wrap items-center justify-center gap-2 sm:order-2">
             <button
               type="button"
               onClick={switchCamera}
-              disabled={starting || capturing}
+              disabled={switchDisabled}
+              title={switchTitle}
+              aria-label={switchTitle}
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <SwitchCamera size={14} />
               Cambiar cámara
+            </button>
+            <button
+              type="button"
+              onClick={retryCamera}
+              disabled={starting || capturing}
+              title="Reiniciar cámara"
+              aria-label="Reiniciar cámara"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-2.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={starting ? 'animate-spin' : ''} />
             </button>
             <button
               type="button"

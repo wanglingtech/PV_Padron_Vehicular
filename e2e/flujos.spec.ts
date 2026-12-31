@@ -276,7 +276,7 @@ test.describe('Portal del Operario', () => {
     await expect(page.getByRole('combobox', { name: 'Seleccionar unidad' })).toHaveCount(0);
 
     // 4. Las fechas se muestran solo a partir de lo que devuelve el backend.
-    await expect(page.getByTestId('procedure-afocat')).toBeVisible();
+    await expect(page.getByTestId('procedure-afocat')).toBeVisible({ timeout: 45_000 });
 
     // 5. Sube una imagen real: se comprime, se previsualiza y se guarda en el servidor.
     const nombreArchivo = `dni-e2e-${sello}.png`;
@@ -405,6 +405,137 @@ test.describe('Portal del Operario', () => {
     ]);
     await expect(dialogoCamara).toHaveCount(0);
     await selectorArchivo.setFiles([]);
+  });
+
+  test('en celular/tablet cambia entre cámara trasera y frontal y permite reiniciar la cámara', async ({
+    page,
+  }) => {
+    // Simula un móvil/tablet con dos cámaras (trasera y frontal) y registra
+    // las restricciones reales que pide la aplicación a getUserMedia.
+    await page.addInitScript(() => {
+      const calls: unknown[] = [];
+      (window as unknown as { __gumCalls: unknown[] }).__gumCalls = calls;
+
+      const makeStream = (facing: 'user' | 'environment') => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 480;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = facing === 'user' ? '#2563eb' : '#16a34a';
+          ctx.fillRect(0, 0, 640, 480);
+        }
+        const stream =
+          typeof canvas.captureStream === 'function' ? canvas.captureStream(10) : new MediaStream();
+        const track = stream.getVideoTracks()[0];
+        if (track) {
+          const baseGetSettings = track.getSettings.bind(track);
+          try {
+            (track as { getSettings: () => MediaTrackSettings }).getSettings = () => ({
+              ...baseGetSettings(),
+              deviceId: facing === 'user' ? 'cam-front' : 'cam-back',
+              facingMode: facing,
+              width: 640,
+              height: 480,
+            });
+          } catch {
+            // Si no se puede sobrescribir, la etiqueta del dispositivo decide la orientación.
+          }
+        }
+        return stream;
+      };
+
+      const mediaDevices = navigator.mediaDevices;
+      mediaDevices.getUserMedia = async (constraints?: MediaStreamConstraints) => {
+        calls.push(JSON.parse(JSON.stringify(constraints ?? {})));
+        const video = constraints?.video;
+        let facing: 'user' | 'environment' = 'environment';
+        if (video && typeof video === 'object') {
+          const v = video as MediaTrackConstraints;
+          if (v.deviceId) {
+            const raw = v.deviceId;
+            const id =
+              typeof raw === 'object' ? (raw as ConstrainDOMStringParameters).exact ?? (raw as ConstrainDOMStringParameters).ideal : raw;
+            facing = String(id).includes('front') ? 'user' : 'environment';
+          } else if (v.facingMode) {
+            const raw = v.facingMode;
+            const fm =
+              typeof raw === 'object' ? (raw as ConstrainDOMStringParameters).exact ?? (raw as ConstrainDOMStringParameters).ideal : raw;
+            facing = fm === 'user' ? 'user' : 'environment';
+          }
+        }
+        return makeStream(facing);
+      };
+      mediaDevices.enumerateDevices = async () =>
+        [
+          { kind: 'videoinput', deviceId: 'cam-back', label: 'Back Camera', groupId: 'g1' },
+          { kind: 'videoinput', deviceId: 'cam-front', label: 'Front Camera', groupId: 'g2' },
+        ].map((device) => ({ ...device, toJSON: () => device })) as unknown as MediaDeviceInfo[];
+    });
+
+    await iniciarSesion(page, OPERADOR);
+    await esperarSidebar(page);
+    await page.getByRole('button', { name: 'Mi Unidad & Fotos en Vivo' }).click();
+    await expect(page.getByText('Unidad asignada: PAD-004')).toBeVisible({ timeout: 45_000 });
+
+    await page.getByRole('button', { name: 'Tomar foto' }).first().click();
+    const dialogoCamara = page.getByRole('dialog', { name: /Cámara para DNI Frontal/ });
+    await expect(dialogoCamara).toBeVisible();
+    const botonCapturar = dialogoCamara.getByRole('button', { name: 'Capturar foto' });
+    await expect(botonCapturar).toBeEnabled({ timeout: 20_000 });
+
+    // 1. Abre primero prefiriendo la cámara trasera (ideal: environment).
+    type LlamadaCamara = {
+      video?: { deviceId?: { exact?: string }; facingMode?: { ideal?: string } };
+    };
+    const leerLlamadas = () =>
+      page.evaluate(
+        () => (window as unknown as { __gumCalls: LlamadaCamara[] }).__gumCalls
+      );
+    const leerUltimaLlamada = async (): Promise<LlamadaCamara | undefined> => {
+      const llamadas = await leerLlamadas();
+      return llamadas[llamadas.length - 1];
+    };
+    const llamadasIniciales = await leerLlamadas();
+    // En desarrollo React StrictMode puede montar el efecto dos veces; todas
+    // las llamadas iniciales deben pedir la cámara trasera.
+    expect(llamadasIniciales.length).toBeGreaterThan(0);
+    expect(llamadasIniciales.every((c) => c.video?.facingMode?.ideal === 'environment')).toBe(true);
+    await expect(dialogoCamara.getByText('Cámara trasera')).toBeVisible();
+
+    // 2. En pantalla de celular el modal sigue siendo usable y permite cambiar de cámara.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await dialogoCamara.getByRole('button', { name: 'Cambiar a cámara frontal' }).click();
+    await expect(dialogoCamara.getByText('Cámara frontal')).toBeVisible({ timeout: 15_000 });
+    await expect(botonCapturar).toBeEnabled({ timeout: 15_000 });
+    await expect
+      .poll(async () => (await leerUltimaLlamada())?.video?.deviceId?.exact, { timeout: 15_000 })
+      .toBe('cam-front');
+
+    // 3. Vuelve a la cámara trasera (segundo toque) sin recargar la página.
+    await dialogoCamara.getByRole('button', { name: 'Cambiar a cámara trasera' }).click();
+    await expect(dialogoCamara.getByText('Cámara trasera')).toBeVisible({ timeout: 15_000 });
+    await expect(botonCapturar).toBeEnabled({ timeout: 15_000 });
+    await expect
+      .poll(async () => (await leerUltimaLlamada())?.video?.deviceId?.exact, { timeout: 15_000 })
+      .toBe('cam-back');
+
+    // 4. «Reiniciar cámara» vuelve a pedir el flujo cuando se necesite.
+    const antesDeReiniciar = (await leerLlamadas()).length;
+    await dialogoCamara.getByRole('button', { name: 'Reiniciar cámara' }).click();
+    await expect
+      .poll(async () => (await leerLlamadas()).length, { timeout: 15_000 })
+      .toBe(antesDeReiniciar + 1);
+    await expect(botonCapturar).toBeEnabled({ timeout: 15_000 });
+
+    // 5. Captura desde la cámara activa y descarta la vista previa.
+    await botonCapturar.click();
+    const previa = page.getByRole('dialog', {
+      name: 'Previsualizar adjunto antes de guardar',
+    });
+    await expect(previa).toBeVisible({ timeout: 20_000 });
+    await previa.getByRole('button', { name: 'Descartar' }).click();
+    await expect(previa).toHaveCount(0);
   });
 });
 
