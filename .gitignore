@@ -22,6 +22,7 @@ node_modules/
 # 2. Artefactos de compilación / caché
 # -----------------------------------------------------------------------------
 dist/
+dist-demo/
 build/
 out/
 release/

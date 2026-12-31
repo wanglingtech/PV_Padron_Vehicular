@@ -21,6 +21,7 @@ import {
   OperatorUnitResponse,
   OperatorUnitUpdatePayload,
   OperatorUnitUpdateResponse,
+  AuthProvidersResponse,
 } from '../types/index.ts';
 import type {
   AssignedRoute,
@@ -78,6 +79,33 @@ class ApiService {
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'No se pudo iniciar sesión' }));
       throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  /** Proveedores de inicio de sesión disponibles (Google y, en demo, acceso rápido). */
+  async getAuthProviders(): Promise<AuthProvidersResponse> {
+    const res = await apiFetch('/api/auth/providers', {
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudieron consultar los proveedores de acceso' }));
+      throw new Error(err.error);
+    }
+    return res.json();
+  }
+
+  /** Inicia sesión con el ID token emitido por Google Identity Services. */
+  async loginWithGoogle(credential: string): Promise<{ user: CurrentUser; token: string }> {
+    const res = await apiFetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ credential }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'No se pudo iniciar sesión con Google' }));
+      throw new Error(err.error || 'No se pudo iniciar sesión con Google');
     }
     return res.json();
   }

@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = resolve(root, 'dist');
+const dist = resolve(root, process.argv.includes('--demo') ? 'dist-demo' : 'dist');
 
 function fail(message) {
   console.error(`✖ ${message}`);

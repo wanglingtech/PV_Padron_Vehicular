@@ -1,4 +1,4 @@
-import type { CookieOptions, Express } from 'express';
+import type { CookieOptions, Express, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { requireAuth, type AuthRequest } from '../middleware/auth.ts';
@@ -21,10 +21,20 @@ import {
   getSessionMaxAgeMs,
   isCookieSecure,
 } from '../config/env.ts';
+import {
+  authenticateWithGoogle,
+  getGoogleProviderConfig,
+  GoogleAuthError,
+} from '../services/google-auth.service.ts';
 
 const LoginSchema = z.object({
   email: z.string().email('El correo electrónico no es válido.'),
   password: z.string().min(1, 'La contraseña es obligatoria.'),
+});
+
+/** ID token (JWT) emitido por Google Identity Services. */
+const GoogleLoginSchema = z.object({
+  credential: z.string().trim().min(10, 'La credencial de Google no es válida.').max(8192),
 });
 
 const ChangePasswordSchema = z.object({
@@ -76,6 +86,23 @@ const sessionCookieOptions = (): CookieOptions => ({
  * el token Bearer devuelto en la respuesta.
  */
 export function registerAuthRoutes(app: Express): void {
+  /** Firma la sesión, deja la cookie HttpOnly y responde con usuario + token. */
+  const issueSession = (res: Response, user: Parameters<typeof toPublicUser>[0]) => {
+    const token = signSessionToken({
+      sub: user.uid,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    });
+    res.cookie(getAuthCookieName(), token, sessionCookieOptions());
+    return res.json({ user: toPublicUser(user), token });
+  };
+
+  // 0. Proveedores de inicio de sesión disponibles (público, sin secretos)
+  app.get('/api/auth/providers', (_req, res) => {
+    res.json({ google: getGoogleProviderConfig() });
+  });
+
   // 1. Inicio de sesión
   app.post('/api/auth/login', loginLimiter, async (req, res) => {
     const parsed = LoginSchema.safeParse(req.body);
@@ -93,18 +120,33 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
       }
 
-      const token = signSessionToken({
-        sub: user.uid,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      });
-
-      res.cookie(getAuthCookieName(), token, sessionCookieOptions());
-      return res.json({ user: toPublicUser(user), token });
+      return issueSession(res, user);
     } catch (error) {
       console.error('Error en POST /api/auth/login:', error);
       return res.status(500).json({ error: 'No se pudo iniciar sesión. Inténtalo más tarde.' });
+    }
+  });
+
+  // 1.1 Inicio de sesión con Google (ID token verificado en el servidor)
+  app.post('/api/auth/google', loginLimiter, async (req, res) => {
+    const parsed = GoogleLoginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'La credencial de Google no es válida.',
+      });
+    }
+
+    try {
+      const user = await authenticateWithGoogle(parsed.data.credential);
+      return issueSession(res, user);
+    } catch (error) {
+      if (error instanceof GoogleAuthError) {
+        return res.status(error.status).json({ error: error.message, code: error.code });
+      }
+      console.error('Error en POST /api/auth/google:', error);
+      return res
+        .status(500)
+        .json({ error: 'No se pudo iniciar sesión con Google. Inténtalo más tarde.' });
     }
   });
 

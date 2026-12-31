@@ -29,13 +29,19 @@ function versionFilePlugin(): Plugin {
   };
 }
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  // `npm run build:demo` compila con `--mode demo`: activa el backend sintético
+  // en memoria y el aviso de MODO DEMO. La compilación real lo fija en "false"
+  // y Rollup elimina por completo el módulo de demostración.
+  const demoMode = mode === 'demo';
+
   return {
     plugins: [react(), tailwindcss(), versionFilePlugin()],
     define: {
       __APP_VERSION__: JSON.stringify(packageJson.version),
       __APP_BUILD_ID__: JSON.stringify(buildId),
       __APP_BUILD_TIME__: JSON.stringify(builtAt),
+      'import.meta.env.VITE_DEMO_MODE': JSON.stringify(demoMode ? 'true' : 'false'),
     },
     publicDir: path.resolve(__dirname, 'frontend/public'),
     resolve: {

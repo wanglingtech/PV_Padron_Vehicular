@@ -3,6 +3,7 @@ import { Lock, Mail, CarFront, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { getStoredCompanyBrand } from '../utils/company-brand.ts';
 import { Alert } from '../utils/sweetalert.ts';
+import { LoginOptions } from '../components/LoginOptions.tsx';
 
 interface LoginViewProps {
   onSuccessLogin?: () => void;
@@ -69,6 +70,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             </p>
           </div>
 
+          <LoginOptions onSuccess={onSuccessLogin} />
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label

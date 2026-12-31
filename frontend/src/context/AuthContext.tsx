@@ -55,6 +55,7 @@ interface AuthContextType {
   userAccounts: UserAccount[];
   currentRoleDef: RoleDefinition;
   login: (email: string, password: string) => Promise<CurrentUser>;
+  loginWithGoogle: (credential: string) => Promise<CurrentUser>;
   logout: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   hasModuleAccess: (moduleId: NavigationTab) => boolean;
@@ -86,6 +87,7 @@ const AuthContext = createContext<AuthContextType>({
   login: async () => {
     throw new Error('AuthProvider no inicializado');
   },
+  loginWithGoogle: async () => { throw new Error('AuthProvider no inicializado'); },
   logout: async () => {},
   changePassword: async () => {},
   hasModuleAccess: () => false,
@@ -103,7 +105,7 @@ const AuthContext = createContext<AuthContextType>({
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // 1. Roles del sistema (caché local para pintar el menú sin esperar la API).
   const [roles, setRoles] = useState<RoleDefinition[]>(() => {
-    const saved = localStorage.getItem('padron_system_roles');
+    const saved = import.meta.env.VITE_DEMO_MODE !== 'true' && localStorage.getItem('padron_system_roles');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -116,7 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    localStorage.setItem('padron_system_roles', JSON.stringify(roles));
+    if (import.meta.env.VITE_DEMO_MODE !== 'true') localStorage.setItem('padron_system_roles', JSON.stringify(roles));
   }, [roles]);
 
   // 2. Cuentas de usuario (solo se cargan si el rol puede ver el módulo).
@@ -408,6 +410,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userAccounts,
         currentRoleDef,
         login,
+        loginWithGoogle: async credential => {
+          const { user, token } = await api.loginWithGoogle(credential);
+          api.setAuthToken(token);
+          setCurrentUser(user);
+          return user;
+        },
         logout,
         changePassword,
         hasModuleAccess,

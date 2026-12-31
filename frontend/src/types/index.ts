@@ -386,6 +386,24 @@ export interface CurrentUser {
   assignedPadron?: string;
 }
 
+/** Cuenta simulada de Google que ofrece el modo demo en el selector de acceso. */
+export interface DemoGoogleAccount {
+  email: string;
+  name: string;
+  roleLabel: string;
+}
+
+/** Respuesta de `GET /api/auth/providers`. */
+export interface AuthProvidersResponse {
+  google: {
+    enabled: boolean;
+    clientId: string | null;
+    /** Solo en modo demo: el acceso con Google es simulado. */
+    demo?: boolean;
+    demoAccounts?: DemoGoogleAccount[];
+  };
+}
+
 // Clasificación de Importación
 export type ImportRowClassification =
   | 'VALIDO'

@@ -123,9 +123,8 @@ export const PadronView: React.FC<PadronViewProps> = ({
   };
 
   const handleExport = () => {
-    window.open(
+    void openApiDownload(
       `/api/export?search=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}`,
-      '_blank'
     );
     showToast('Descargando padrón vehicular en formato Excel...', 'info');
   };
@@ -543,3 +542,4 @@ export const PadronView: React.FC<PadronViewProps> = ({
     </div>
   );
 };
+import { openApiDownload } from '../api/http.ts';

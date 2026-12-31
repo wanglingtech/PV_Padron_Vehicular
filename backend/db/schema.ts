@@ -34,8 +34,12 @@ export const users = pgTable('users', {
   assignedPadron: text('assigned_padron'),
   phone: text('phone'),
   isActive: boolean('is_active').notNull().default(true),
+  // Identificador estable de la cuenta de Google (`sub` del ID token). Se
+  // guarda al primer inicio de sesión con Google para enlazar la cuenta sin
+  // depender del correo (que puede cambiar).
+  googleSub: text('google_sub'),
   createdAt: timestamp('created_at').defaultNow(),
-});
+}, (table) => [uniqueIndex('users_google_sub_unique').on(table.googleSub)]);
 
 // 2. Personas (Propietarios y Conductores unificados para evitar duplicación)
 export const persons = pgTable('persons', {

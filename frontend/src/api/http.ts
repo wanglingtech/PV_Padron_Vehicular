@@ -13,6 +13,11 @@
  * ```
  *
  * Si la variable está vacía, todo queda como antes: mismo origen.
+ *
+ * Modo demo (`VITE_DEMO_MODE=true`, solo en compilaciones para portafolio como
+ * Vercel): las peticiones `/api/...` se responden en el navegador contra un
+ * backend sintético en memoria (`frontend/src/demo/`). El modo real nunca
+ * importa ese módulo: Vite elimina la rama al compilar.
  */
 
 /** URL base normalizada (sin barra final). Vacía = mismo origen. */
@@ -21,6 +26,11 @@ export const API_BASE_URL: string = (
 )
   .trim()
   .replace(/\/+$/, '');
+
+/** Indica si esta compilación es la demostración pública con datos ficticios. */
+export function isDemoMode(): boolean {
+  return String(import.meta.env.VITE_DEMO_MODE ?? '').trim().toLowerCase() === 'true';
+}
 
 /**
  * Convierte una ruta de la API en una URL absoluta cuando hay base configurada.
@@ -39,6 +49,26 @@ export function buildApiUrl(path: string): string {
  * Úsalo en lugar de `fetch` directo para que el escritorio y el móvil
  * encuentren el servidor.
  */
-export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (import.meta.env.VITE_DEMO_MODE === 'true') {
+    const { handleDemoRequest } = await import('../demo/handler.ts');
+    return handleDemoRequest(path, init);
+  }
   return fetch(buildApiUrl(path), init);
+}
+
+/**
+ * Descarga una exportación de la API (`/api/export`, plantillas, etc.).
+ *
+ * En la web real abre la URL en una pestaña nueva (el backend responde con el
+ * archivo y `Content-Disposition`). En modo demo no existe backend: se genera
+ * el archivo sintético en el navegador y se descarga.
+ */
+export async function openApiDownload(path: string): Promise<void> {
+  if (import.meta.env.VITE_DEMO_MODE === 'true') {
+    const { downloadDemoExport } = await import('../demo/handler.ts');
+    await downloadDemoExport(path);
+    return;
+  }
+  window.open(buildApiUrl(path), '_blank');
 }

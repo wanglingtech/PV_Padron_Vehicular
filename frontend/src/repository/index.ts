@@ -56,7 +56,7 @@ export function getRepository(): Repository {
   if (activeRepository) return activeRepository;
 
   activeRepository =
-    isDesktopRuntime() || isOfflineRequested() ? localRepository : webRepository;
+    import.meta.env.VITE_DEMO_MODE !== 'true' && (isDesktopRuntime() || isOfflineRequested()) ? localRepository : webRepository;
 
   return activeRepository;
 }

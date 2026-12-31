@@ -22,6 +22,12 @@ interface ImportMetaEnv {
    * Vacía o ausente = mismo origen (comportamiento web actual).
    */
   readonly VITE_API_BASE_URL?: string;
+  /**
+   * `"true"` solo en la compilación de demostración (`npm run build:demo`).
+   * Activa el backend sintético en memoria y el aviso de «MODO DEMO».
+   * Nunca debe activarse en la compilación real (`npm run build`).
+   */
+  readonly VITE_DEMO_MODE?: string;
 }
 
 interface ImportMeta {

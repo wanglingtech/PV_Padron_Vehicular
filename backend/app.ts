@@ -57,12 +57,13 @@ export async function createApp(): Promise<express.Express> {
         ? {
             directives: {
               defaultSrc: ["'self'"],
-              scriptSrc: ["'self'"],
-              styleSrc: ["'self'", "'unsafe-inline'"],
-              imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+              // Google Identity Services (botón «Continuar con Google»).
+              scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
+              styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
+              imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'https://*.googleusercontent.com'],
               mediaSrc: ["'self'", 'https:'],
-              frameSrc: ["'self'", 'https://www.youtube.com'],
-              connectSrc: ["'self'", 'https:'],
+              frameSrc: ["'self'", 'https://www.youtube.com', 'https://accounts.google.com/gsi/'],
+              connectSrc: ["'self'", 'https:', 'https://accounts.google.com/gsi/'],
               fontSrc: ["'self'", 'data:'],
               objectSrc: ["'none'"],
               baseUri: ["'self'"],

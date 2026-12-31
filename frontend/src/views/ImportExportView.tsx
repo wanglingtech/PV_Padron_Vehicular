@@ -463,7 +463,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
   };
 
   const handleExportFull = (format: 'xlsx' | 'csv' | 'pdf') => {
-    window.open(`/api/export?format=${format}`, '_blank');
+    void openApiDownload(`/api/export?format=${format}`);
     showToast('Exportación Iniciada', `Generando archivo oficial en formato ${format.toUpperCase()}...`, 'info');
   };
 
@@ -1825,3 +1825,4 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
     </div>
   );
 };
+import { openApiDownload } from '../api/http.ts';

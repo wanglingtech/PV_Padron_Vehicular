@@ -241,6 +241,7 @@ function AppContent() {
       {/* Contenedor principal con Navbar fijo y área de trabajo con scroll independiente */}
       <div className="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
         {/* Barra superior de navegación */}
+        {import.meta.env.VITE_DEMO_MODE === 'true' && <div className="bg-amber-200 text-center text-xs font-bold text-amber-950 p-2">MODO DEMO · DATOS FICTICIOS · Los cambios se reinician al recargar</div>}
         <Navbar
           onToggleSidebar={() => setIsSidebarOpenMobile(prev => !prev)}
           urgentAlertsCount={urgentAlertsCount}

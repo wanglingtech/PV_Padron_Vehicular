@@ -5,6 +5,8 @@
  * seguros. En producción, la ausencia de `JWT_SECRET` impide arrancar.
  */
 
+import { isPrivilegedRole, ROLE_DEFINITIONS } from '../../shared/roles.ts';
+
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me-32-chars';
 
 export const isProduction = (): boolean => process.env.NODE_ENV === 'production';
@@ -105,3 +107,37 @@ export const shouldSeedDemoData = (): boolean => {
  */
 export const isDemoAccountsAllowed = (): boolean =>
   process.env.ALLOW_DEMO_ACCOUNTS?.trim().toLowerCase() === 'true';
+
+// ---------------------------------------------------------------------------
+// Inicio de sesión con Google (Google Identity Services)
+// ---------------------------------------------------------------------------
+
+/**
+ * Client ID de Google OAuth (tipo «Aplicación web»).
+ * Si está vacío, el botón de Google no se muestra y el endpoint responde 503.
+ */
+export const getGoogleClientId = (): string => process.env.GOOGLE_CLIENT_ID?.trim() || '';
+
+/**
+ * Correos (en minúsculas) que reciben el rol `developer` al entrar con Google.
+ * Es la lista blanca de propietarios del sistema; el resto de cuentas nuevas
+ * reciben el rol por defecto, siempre de bajo privilegio.
+ */
+export const getGoogleOwnerEmails = (): string[] =>
+  (process.env.GOOGLE_OWNER_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+
+/**
+ * Rol para cuentas nuevas creadas con Google.
+ *
+ * Nunca puede ser privilegiado (`admin`, `developer`, `gerente`) ni un rol
+ * inexistente: en esos casos se degrada a `operator`.
+ */
+export const getGoogleDefaultRole = (): string => {
+  const role = (process.env.GOOGLE_DEFAULT_ROLE || 'operator').trim().toLowerCase();
+  if (!role || isPrivilegedRole(role)) return 'operator';
+  const exists = ROLE_DEFINITIONS.some((definition) => definition.id === role);
+  return exists ? role : 'operator';
+};

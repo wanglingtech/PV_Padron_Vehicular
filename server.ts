@@ -21,6 +21,21 @@ async function startServer() {
       appType: 'spa',
     });
     app.use(vite.middlewares);
+    // Origen independiente para no compartir cookies de sesión, caché ni IndexedDB.
+    if (PORT === 3000 && !process.env.VITE_DEMO_URL) {
+      const demo = await createViteServer({
+        mode: 'demo',
+        cacheDir: 'node_modules/.vite-demo',
+        server: { host: '127.0.0.1', port: 5174, strictPort: true, hmr: false },
+      });
+      try {
+        await demo.listen();
+        server.on('close', () => void demo.close());
+      } catch {
+        await demo.close();
+        console.warn('Demo local no disponible: revisa el puerto 5174.');
+      }
+    }
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     // El service worker, el index, el manifiesto y version.json deben

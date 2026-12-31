@@ -226,6 +226,7 @@ CREATE TABLE "users" (
 	"assigned_padron" text,
 	"phone" text,
 	"is_active" boolean DEFAULT true NOT NULL,
+	"google_sub" text,
 	"created_at" timestamp DEFAULT now(),
 	CONSTRAINT "users_uid_unique" UNIQUE("uid")
 );
@@ -334,4 +335,5 @@ ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_driver_id_persons_id_fk" FOREIGN
 ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_route_id_routes_id_fk" FOREIGN KEY ("route_id") REFERENCES "public"."routes"("id") ON DELETE set null ON UPDATE no action;
 CREATE UNIQUE INDEX "route_group_member_unique" ON "route_group_members" USING btree ("group_id","person_id");
 CREATE UNIQUE INDEX "route_rotation_unique" ON "route_rotations" USING btree ("route_id","group_id","week_start");
+CREATE UNIQUE INDEX "users_google_sub_unique" ON "users" USING btree ("google_sub");
 CREATE UNIQUE INDEX "vehicle_attachment_op_unique" ON "vehicle_attachments" USING btree ("vehicle_id","client_operation_id");
