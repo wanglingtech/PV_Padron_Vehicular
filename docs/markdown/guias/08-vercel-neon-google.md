@@ -4,6 +4,14 @@ Repositorio: [wanglingtech/PV_Padron_Vehicular](https://github.com/wanglingtech/
 
 ## 1. Demo pública
 
+Desde el celular escribe exactamente `https://pv-padron-demo.vercel.app` (sin `www`). Para Google usa `https://pv-padron-vehicular.vercel.app` en Chrome o Safari. Evita los enlaces temporales de despliegue.
+
+### Desarrollo en Windows
+
+En PowerShell como administrador ejecuta `Start-Service postgresql-x64-17` y comprueba `Get-Service postgresql-x64-17`. Cuando indique `Running`, abre una terminal normal en el proyecto, ejecuta `npm run dev` y entra a `http://localhost:3000`. Para terminar, pulsa Ctrl+C y ejecuta `Stop-Service postgresql-x64-17` como administrador. Esto afecta a todas las bases de esa instancia local. Neon funciona independientemente.
+
+`VITE_DEMO_URL` admite una sola URL, la de la demo. El sitio normal usa la API de su propio origen. Deja `VITE_API_BASE_URL` sin definir en la web y en desarrollo local para evitar enviar datos de pruebas a producción.
+
 1. En Vercel, selecciona **Add New → Project → Import** y autoriza el repositorio de GitHub. Rama de producción: `main`.
 2. Nombre: `pv-padron-demo`. Directorio raíz: `./`. Framework: Other. El `vercel.json` de la raíz ejecuta `npm run build:demo` y publica `dist-demo`.
 3. Deja vacías las variables. Pulsa **Deploy**. Abre https://pv-padron-demo.vercel.app y entra como administrador de prueba.

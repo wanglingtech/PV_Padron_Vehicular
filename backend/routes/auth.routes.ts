@@ -1,5 +1,5 @@
 import type { CookieOptions, Express, Response } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { requireAuth, type AuthRequest } from '../middleware/auth.ts';
 import { validateBody } from '../middleware/validate.ts';

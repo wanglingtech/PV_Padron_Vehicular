@@ -9,7 +9,7 @@
  * puede registrar varias unidades seguidas) pero cortan la automatización.
  */
 
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import type { Request } from 'express';
 
 /**
