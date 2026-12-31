@@ -1,0 +1,13 @@
+{
+  "installCommand": "cd .. && npm ci",
+  "buildCommand": "cd .. && npm run build:client && mv dist production/dist && node_modules/.bin/esbuild backend/app.ts --bundle --platform=node --packages=external --outfile=production/app.cjs",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {"source": "/api/(.*)", "destination": "/api/index"},
+    {"source": "/(.*)", "destination": "/index.html"}
+  ],
+  "headers": [
+    {"source": "/api/(.*)", "headers": [{"key":"Cache-Control","value":"private, no-store"}]},
+    {"source": "/(sw.js|version.json)", "headers": [{"key":"Cache-Control","value":"no-cache"}]}
+  ]
+}

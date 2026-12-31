@@ -23,6 +23,7 @@ node_modules/
 # -----------------------------------------------------------------------------
 dist/
 dist-demo/
+production/app.cjs
 build/
 out/
 release/

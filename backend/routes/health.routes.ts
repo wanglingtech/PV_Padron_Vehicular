@@ -16,15 +16,15 @@ export function registerHealthRoutes(app: Express): void {
       res.json({
         status: 'ok',
         database: 'up',
-        target: getDatabaseTarget(),
+        target: process.env.NODE_ENV === 'production' ? undefined : getDatabaseTarget(),
         timestamp: new Date().toISOString(),
       });
     } catch (error) {
       res.status(503).json({
         status: 'degraded',
         database: 'down',
-        target: getDatabaseTarget(),
-        error: error instanceof Error ? error.message : String(error),
+        target: process.env.NODE_ENV === 'production' ? undefined : getDatabaseTarget(),
+        error: process.env.NODE_ENV === 'production' ? undefined : String(error),
         timestamp: new Date().toISOString(),
       });
     }

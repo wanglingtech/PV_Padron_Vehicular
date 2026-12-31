@@ -37,9 +37,9 @@ export const createPool = () => {
       user: process.env.SQL_USER,
       password: process.env.SQL_PASSWORD,
       database: process.env.SQL_DB_NAME,
-      max: 10,
+      max: process.env.VERCEL ? 2 : 10,
       connectionTimeoutMillis: 15000,
-      ssl: process.env.SQL_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ssl: process.env.SQL_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
     });
 
     global._postgresPool.on('error', (err) => {
