@@ -426,6 +426,12 @@ describe('Exportador de Excel', () => {
 
   it('exporta una lista vacía sin fallar', async () => {
     const buffer = await generateExcelExport([]);
-    expect(Buffer.isBuffer(buffer)).toBe(true);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    expect(workbook.worksheets[0].getCell('B1').value).toBe('Placa');
+  });
+  it('exporta texto CSV y protege fórmulas de hojas de cálculo', async () => {
+    const csv = (await generateExcelExport([{plate: '=1+2', brand: 'A,"B"'}], 'csv')).toString();
+    expect(csv).toContain(`"'=1+2","A,""B"""`);
   });
 });

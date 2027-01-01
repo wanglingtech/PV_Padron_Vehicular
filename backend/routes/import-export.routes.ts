@@ -136,7 +136,7 @@ export function registerImportExportRoutes(app: Express): void {
           return;
         }
 
-        const excelBuffer = await generateExcelExport(data.vehicles);
+        const excelBuffer = await generateExcelExport(data.vehicles, format);
 
         res.setHeader(
           'Content-Disposition',
@@ -144,7 +144,7 @@ export function registerImportExportRoutes(app: Express): void {
         );
         res.setHeader(
           'Content-Type',
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          format === 'csv' ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         );
         res.send(excelBuffer);
       } catch (error: any) {

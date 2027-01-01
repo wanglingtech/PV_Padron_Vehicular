@@ -1087,8 +1087,8 @@ export async function executeImportBatch(
 }
 
 // 3. Exportación a Excel con todas las columnas canónicas del padrón
-export async function generateExcelExport(vehiclesList: any[]): Promise<Buffer> {
-  const flatData = vehiclesList.map((v) => ({
+export async function generateExcelExport(vehiclesList: any[], format: 'xlsx' | 'csv' = 'xlsx'): Promise<Buffer> {
+  const flatten = (v: any) => ({
     'N° Padrón': v.padronNumber,
     'Placa': v.plate,
     'Marca': v.brand,
@@ -1143,13 +1143,21 @@ export async function generateExcelExport(vehiclesList: any[]): Promise<Buffer> 
     'Emisión Licencia': v.driverLicense?.issueDate || '',
     'Vencimiento Licencia': v.driverLicense?.expirationDate || '',
     'Estado Licencia': v.driverLicenseEvaluation?.label || '',
-  }));
-
+  });
+  const flatData = vehiclesList.map(flatten);
+  const encabezados = Object.keys(flatData[0] ?? flatten({}));
+  if (format === 'csv') {
+    const escape = (value: unknown) => {
+      const text = String(value ?? '').replace(/"/g, '""');
+      return `"${/^\s*[=+\-@]/.test(text) ? "'" : ''}${text}"`;
+    };
+    const lines = [encabezados, ...flatData.map(row => Object.values(row))];
+    return Buffer.from('\uFEFF' + lines.map(line => line.map(escape).join(',')).join('\r\n'));
+  }
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Padrón Vehicular');
 
-  if (flatData.length > 0) {
-    const encabezados = Object.keys(flatData[0]);
+  if (encabezados.length) {
     worksheet.columns = encabezados.map((nombre) => ({
       header: nombre,
       key: nombre,
