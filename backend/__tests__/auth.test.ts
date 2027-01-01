@@ -15,6 +15,15 @@ describe('Autenticación', () => {
   });
 
   describe('POST /api/auth/login', () => {
+    it('aplica una pausa tras tres fallos sin bloquear otras cuentas', async () => {
+      const attempt = (email: string) => request(app).post('/api/auth/login').send({email, password:'incorrecta'});
+      const email = 'pausa@example.invalid';
+      await attempt(email).expect(401);
+      await attempt(email).expect(401);
+      await attempt(email).expect(429).expect('Retry-After', '30');
+      await attempt(email).expect(429);
+      await attempt('otra@example.invalid').expect(401);
+    });
     it('acepta credenciales correctas y devuelve token y cookie HttpOnly', async () => {
       const response = await request(app)
         .post('/api/auth/login')

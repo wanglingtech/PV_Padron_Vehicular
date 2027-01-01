@@ -1,5 +1,6 @@
 import type { CookieOptions, Express, Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import { createCooldown, loginIpLimit } from '../services/login-cooldown.ts';
 import { z } from 'zod';
 import { requireAuth, type AuthRequest } from '../middleware/auth.ts';
 import { validateBody } from '../middleware/validate.ts';
@@ -62,7 +63,7 @@ const ResetPasswordSchema = z.object({
 /** Limita los intentos de inicio de sesión por IP. */
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: process.env.NODE_ENV === 'test' ? 100_000 : 10,
+  limit: process.env.NODE_ENV === 'test' ? 100_000 : loginIpLimit,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skipSuccessfulRequests: true,
@@ -86,6 +87,7 @@ const sessionCookieOptions = (): CookieOptions => ({
  * el token Bearer devuelto en la respuesta.
  */
 export function registerAuthRoutes(app: Express): void {
+  const cooldown = createCooldown();
   /** Firma la sesión, deja la cookie HttpOnly y responde con usuario + token. */
   const issueSession = (res: Response, user: Parameters<typeof toPublicUser>[0]) => {
     const token = signSessionToken({
@@ -112,14 +114,24 @@ export function registerAuthRoutes(app: Express): void {
       });
     }
 
+    const key = cooldown.key(ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown'), parsed.data.email);
+    const reject = (seconds: number) => res.status(429).set('Retry-After', String(seconds)).json({
+      error: `Demasiados intentos. Espera ${seconds} segundos antes de volver a ingresar.`,
+    });
+    const wait = cooldown.remaining(key);
+    if (wait) return reject(wait);
     try {
       const user = await authenticateUser(parsed.data.email, parsed.data.password);
 
       if (!user) {
+        cooldown.fail(key);
+        const remaining = cooldown.remaining(key);
+        if (remaining) return reject(remaining);
         // Mensaje genérico para no revelar si el correo existe.
         return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
       }
 
+      cooldown.clear(key);
       return issueSession(res, user);
     } catch (error) {
       console.error('Error en POST /api/auth/login:', error);

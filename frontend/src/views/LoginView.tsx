@@ -40,10 +40,24 @@ export function LoginView({onSuccessLogin,onForgotPassword}:{
   const [visible,setVisible]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [remaining, setRemaining] = useState(0);
+  const [until, setUntil] = useState(0);
+  React.useEffect(() => {
+    if (!until) return;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) setUntil(0);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
   const company=getStoredCompanyBrand();
   const demo=import.meta.env.VITE_DEMO_MODE==='true';
   async function submit(e:React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy || remaining) return;
     const data=new FormData(e.currentTarget);
     setBusy(true);
     setError('');
@@ -51,6 +65,11 @@ export function LoginView({onSuccessLogin,onForgotPassword}:{
       await login(String(data.get('email')).trim(),String(data.get('password')));
       onSuccessLogin?.();
     } catch (err) {
+      if (err instanceof Error && 'retryAfter' in err && typeof err.retryAfter === 'number' &&
+          err.retryAfter > 0 && err.retryAfter <= 900) {
+        setUntil(Date.now() + err.retryAfter * 1000);
+        return;
+      }
       setError(err instanceof Error?err.message:'No se pudo iniciar sesión.');
     } finally { setBusy(false); }
   }
@@ -74,7 +93,7 @@ export function LoginView({onSuccessLogin,onForgotPassword}:{
           <label htmlFor="login-email">Correo electrónico</label>
           <div className="pv-field">
             <Mail size={18}/>
-            <input id="login-email" name="email" autoComplete="email" type="email" required placeholder="tu@correo.com"/>
+            <input id="login-email" name="email" autoComplete="email" type="email" required placeholder="tu@correo.com" onChange={() => { setUntil(0); setRemaining(0); }}/>
           </div>
           <div className="pv-between">
             <label htmlFor="login-password">Contraseña</label>
@@ -88,7 +107,8 @@ export function LoginView({onSuccessLogin,onForgotPassword}:{
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
-          <button type="submit" className="pv-submit" disabled={busy}>
+          {remaining > 0 && <p role="status">Demasiados intentos. Vuelve a intentarlo en {remaining} s.</p>}
+          <button type="submit" className="pv-submit" disabled={busy || remaining > 0}>
             {busy?<><LoaderCircle className="animate-spin" size={18}/>Ingresando…</>:<>Ingresar al sistema <ArrowRight size={18}/></>}
           </button>
         </form>

@@ -78,6 +78,11 @@ class ApiService {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'No se pudo iniciar sesión' }));
+      if (res.status === 429) {
+        throw Object.assign(new Error(err.error || 'Demasiados intentos.'), {
+          retryAfter: Number(res.headers.get('Retry-After')),
+        });
+      }
       throw new Error(err.error);
     }
     return res.json();
