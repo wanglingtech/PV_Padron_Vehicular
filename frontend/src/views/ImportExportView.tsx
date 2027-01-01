@@ -381,11 +381,12 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
       setIsConfirming(true);
       const res = await api.confirmImport(importableRows);
 
-      showToast(
-        'Importación Exitosa',
-        `Se incorporaron ${res.importedCount} unidades vehiculares a los módulos del padrón (${res.reviewCount} marcadas para revisión preventiva).`,
-        'success'
-      );
+      const summary = `Nuevas: ${res.importedCount}. Actualizadas: ${res.updatedCount}. En revisión: ${res.reviewCount}. Omitidas: ${res.skippedCount}.`;
+      if (res.skippedCount && !res.importedCount && !res.updatedCount && !res.reviewCount) {
+        showToast('No se guardaron unidades', summary, 'error');
+        return;
+      }
+      showToast(res.skippedCount ? 'Importación parcial' : 'Importación exitosa', summary, res.skippedCount ? 'warning' : 'success');
 
       setIsStagingModalOpen(false);
       setFile(null);
@@ -622,9 +623,11 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-6xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col h-[92vh] max-h-[92vh] overflow-hidden"
+            role="dialog" aria-modal="true" aria-label="Verificación de importación"
+            className="import-dialog w-full max-w-6xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
           >
             
+            <div className="import-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {/* Cabecera del Modal de Staging */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800">
               <div className="flex items-center gap-3">
@@ -775,7 +778,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
             </div>
 
             {/* TABLA PRINCIPAL DE PREVISUALIZACIÓN */}
-            <div className="flex-1 overflow-x-auto overflow-y-auto">
+            <div className="overflow-auto max-h-[55dvh]">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/90 text-slate-800 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px] backdrop-blur-xs">
                   <tr>
@@ -1035,9 +1038,10 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
               </div>
             </div>
 
-            {/* Pie de Acciones del Modal: Regresar y Guardar/Confirmar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+            </div>
+            {/* Acciones siempre visibles, incluso al rotar la pantalla */}
+            <div className="flex shrink-0 items-center justify-between gap-3 p-2 md:p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <div className="hidden lg:block text-xs text-slate-500 dark:text-slate-400">
                 Se incorporarán{' '}
                 <strong className="text-emerald-700 dark:text-emerald-400 font-bold">
                   {stagingStats.importable} registros aptos
@@ -1045,7 +1049,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                 a los módulos de Padrón, Propietarios, Conductores y Pólizas.
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="import-actions flex w-full lg:w-auto lg:shrink-0 justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1056,7 +1060,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                   disabled={isConfirming}
                   className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                 >
-                  Regresar / Descartar Lote
+                  Descartar<span className="hidden md:inline"> lote</span>
                 </button>
 
                 <button
@@ -1073,7 +1077,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                   ) : (
                     <>
                       <Check size={16} />
-                      <span>Confirmar e Incorporar a Módulos ({stagingStats.importable})</span>
+                      <span>Confirmar<span className="hidden md:inline"> e Incorporar a Módulos</span> ({stagingStats.importable})</span>
                     </>
                   )}
                 </button>
@@ -1536,6 +1540,8 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({ onImportComp
                   <input
                     name="modelYear"
                     type="number"
+                    min={1950}
+                    max={2100}
                     defaultValue={selectedRowForEdit.modelYear || ''}
                     className="mt-1 block w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none dark:text-white"
                   />

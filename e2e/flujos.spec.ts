@@ -190,6 +190,7 @@ test.describe('Intercambio de padrón', () => {
 
 test.describe('Importación de Excel', () => {
   test('importa un archivo Excel desde la interfaz', async ({ page }) => {
+    test.setTimeout(180_000);
     const sello = Date.now().toString().slice(-6);
     const padron = `IMP-${sello}`;
     const plate = `IM${sello[0]}-${sello.slice(-3)}`;
@@ -204,7 +205,7 @@ test.describe('Importación de Excel', () => {
     const hoja = libro.addWorksheet('Padrón');
     hoja.addRows([
       ['N° Padrón', 'Placa', 'Marca', 'Año', 'Propietario', 'DNI Propietario'],
-      [padron, plate, 'Bajaj', 2023, 'PEREZ GOMEZ JUAN', '12345678'],
+      [padron, plate, 'Bajaj', '', 'PEREZ GOMEZ JUAN', '12345678'],
     ]);
     const buffer = Buffer.from(await libro.xlsx.writeBuffer());
 
@@ -218,12 +219,19 @@ test.describe('Importación de Excel', () => {
     await expect(page.getByText('Previsualización y Verificación de Importación')).toBeVisible({
       timeout: 25_000,
     });
+    for (const [width, height] of [[360, 740], [740, 360], [768, 1024], [1024, 768]]) {
+      await page.setViewportSize({width, height});
+      const actions = page.locator('.import-actions button');
+      await expect(actions).toHaveCount(2);
+      for (const button of await actions.all()) await expect(button).toBeInViewport({ratio: 1});
+    }
     const confirmation = page.waitForResponse(r => r.url().endsWith('/api/import/confirm'));
     await page
       .getByRole('button', { name: /Confirmar e Incorporar a Módulos/ })
       .click();
 
     expect(await (await confirmation).json()).toMatchObject({success:true,importedCount:1});
+    await page.setViewportSize({width:1440, height:900});
     await page.getByPlaceholder(/Buscar por padrón, placa/).fill(padron);
     await expect(page.getByRole('row', {name:new RegExp(padron)})).toBeVisible({timeout:25_000});
   });
