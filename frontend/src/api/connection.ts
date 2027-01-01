@@ -15,7 +15,7 @@ export async function fetchWithRecovery(path: string, url: string, init?: Reques
   if (method === 'POST' && /^\/api\/auth\/(login|logout|google)$/.test(path)) session++;
   const generation = session;
   const readable = method === 'GET' && !init?.body &&
-    /^\/api\/(auth\/(me|providers)|vehicles(\/\d+)?|operator\/unit|persons|roles|portal\/(posts|events)|dashboard)(\?|$)/.test(path);
+    /^\/api\/(auth\/(me|providers)|vehicles(\/\d+)?|operator\/unit|persons|roles|portal\/(posts|events)|dashboard\/stats)(\?|$)/.test(path);
   const attempts = readable ? Math.min(2, Math.max(0, Math.floor(Number(import.meta.env.VITE_READ_RETRIES ?? 1)))) : 0;
   let visible = false;
   let state: ConnectionState = 'failed';

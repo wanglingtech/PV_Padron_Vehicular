@@ -12,6 +12,7 @@ import {
 import { diagnoseAndStageExtractedRows } from '../utils/pdf-import-handler.ts';
 import { generarPadronPdfImportable } from '../utils/padron-pdf-format.ts';
 import { requireAuth, requireModule, type AuthRequest } from '../middleware/auth.ts';
+import { getVehicleScope } from '../middleware/vehicle-scope.ts';
 import { uploadLimiter } from '../middleware/rate-limit.ts';
 import { validateBody } from '../middleware/validate.ts';
 import { ImportConfirmSchema } from '../utils/validation.ts';
@@ -123,7 +124,16 @@ export function registerImportExportRoutes(app: Express): void {
         const search = req.query.search as string;
         const status = req.query.status as string;
 
-        const data = await getVehicles({ search, status, limit: 5000 });
+        const scope = getVehicleScope(req.user);
+        if (!scope.unrestricted && !scope.padron) return res.status(403).json({error:'Unidad sin asignar.'});
+        const data = await getVehicles({
+          search, status, limit: 5000, exportBatch: true,
+          padronNumber: scope.unrestricted ? undefined : scope.padron ?? undefined,
+        });
+        if (data.total > data.vehicles.length) {
+          return res.status(422).json({error:'La exportación supera las 5000 unidades. Reduce el listado mediante filtros.'});
+        }
+        res.setHeader('Cache-Control', 'private, no-store');
 
         if (format === 'pdf') {
           const pdfBuffer = generarPadronPdfImportable(data.vehicles);

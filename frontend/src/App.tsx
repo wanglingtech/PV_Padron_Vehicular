@@ -131,9 +131,10 @@ function AppContent() {
     }
   }, [currentTab, hasModuleAccess]);
 
-  // Carga periódica de conteo de alertas urgentes para la campana y badges
+  // En producción, una pestaña inactiva no debe mantener Neon despierto.
+  const canLoadAlerts = isLoggedIn && hasModuleAccess('dashboard');
   const loadAlertsCount = useCallback(async () => {
-    if (!isLoggedIn) return;
+    if (!canLoadAlerts) return;
     try {
       const stats = await api.getDashboardStats();
       const count = (stats.expiredDocuments || 0) + (stats.upcomingDocuments || 0);
@@ -141,13 +142,27 @@ function AppContent() {
     } catch {
       // Ignorar errores silenciosos en background
     }
-  }, [isLoggedIn]);
+  }, [canLoadAlerts, currentUser?.uid]);
 
   useEffect(() => {
+    if (!canLoadAlerts) {
+      setUrgentAlertsCount(0);
+      return;
+    }
     loadAlertsCount();
+    if (import.meta.env.PROD && import.meta.env.VITE_DEMO_MODE !== 'true') {
+      let lastRefresh = Date.now();
+      const onFocus = () => {
+        if (Date.now() - lastRefresh < 60000 || !navigator.onLine) return;
+        lastRefresh = Date.now();
+        void loadAlertsCount();
+      };
+      window.addEventListener('focus', onFocus);
+      return () => window.removeEventListener('focus', onFocus);
+    }
     const interval = setInterval(loadAlertsCount, 45000);
     return () => clearInterval(interval);
-  }, [loadAlertsCount]);
+  }, [canLoadAlerts, loadAlertsCount]);
 
   // Manejadores de navegación fluida
   const handleSelectTab = (tab: NavigationTab) => {

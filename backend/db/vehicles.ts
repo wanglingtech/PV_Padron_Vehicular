@@ -88,16 +88,21 @@ export async function getVehicles(params: {
   sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
+  /** Solo para la ruta autenticada de descarga; nunca se toma del query string. */
+  exportBatch?: boolean;
   /** Si se indica, solo devuelve la unidad con ese N.º de padrón. */
   padronNumber?: string;
 } = {}) {
   try {
     const page = Math.max(1, params?.page || 1);
-    const limit = Math.max(1, Math.min(200, params?.limit || 20));
+    const limit = Math.max(1, Math.min(params.exportBatch ? 5000 : 200, params?.limit || 20));
     const offset = (page - 1) * limit;
 
     // Obtener vehículos con relaciones actuales
     const allVehicles = await db.query.vehicles.findMany({
+      where: params.padronNumber
+        ? sql`upper(trim(${vehicles.padronNumber})) = ${params.padronNumber.trim().toUpperCase()}`
+        : undefined,
       with: {
         driver: true,
         owners: {
