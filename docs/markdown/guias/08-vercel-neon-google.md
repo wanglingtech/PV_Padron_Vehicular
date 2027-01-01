@@ -57,6 +57,21 @@ VITE_DEMO_URL=https://pv-padron-demo.vercel.app
 3. Pulsa **Deploy**. En la web deja `VITE_API_BASE_URL` sin definir: la API usa el mismo dominio. Nunca pongas contraseñas en variables `VITE_`. No copies `.env` local a Vercel. Las vistas previas carecen de acceso a la base real.
 4. Abre https://pv-padron-vehicular.vercel.app/api/health y comprueba `status: ok`, `database: up`. En una ventana privada `/api/persons` debe rechazar la consulta. Sin Google ni usuarios creados no hay acceso administrativo. El servidor no ejecuta tareas programadas en esta función.
 
+### Esperas y límites de acceso
+
+Estos ajustes son opcionales. Los valores predeterminados funcionan aunque no se definan en Vercel:
+
+| Variable | Valor | Efecto |
+|---|---:|---|
+| `VITE_READ_RETRIES` | 1 | Entre 0 y 2 reintentos en lecturas seleccionadas de producción ante fallo de red o HTTP 502/503/504. Requiere recompilar. |
+| `LOGIN_FAILURE_LIMIT` | 3 | Fallos consecutivos de contraseña por correo y red. El contador caduca tras cinco minutos sin fallos y se borra al acertar. |
+| `LOGIN_COOLDOWN_SECONDS` | 30 | Pausa tras alcanzar el límite. El servidor responde 429 con `Retry-After`. |
+| `LOGIN_IP_LIMIT` | 10 | Límite general de fallos en 15 minutos por IP o red IPv6, compartido por Google y contraseña. |
+
+El aviso aparece si una solicitud tarda más de 900 ms o necesita reintentarse. No se consulta `/api/health` periódicamente. El mensaje de conexión confirma una respuesta JSON satisfactoria, no que se haya guardado un cambio. No se repiten automáticamente inicios de sesión, cargas ni envíos desde esta capa. La demo usa memoria y el servidor local de desarrollo no activa los reintentos.
+
+Los límites residen en memoria por instancia y se reinician con ella. Para garantizar una cuota global entre réplicas, configura un almacén compartido con expiración y contadores atómicos o un control equivalente en la entrada del servicio. Antes de aumentar la concurrencia, mide latencia, conexiones activas y consumo de Neon. El máximo por instancia no equivale al total de la aplicación.
+
 ## 4. Google: habilitar el primer acceso
 
 1. En [Google Cloud Console](https://console.cloud.google.com/) crea o elige un proyecto y abre **Google Auth Platform → Branding**. Nombre: `Padrón Vehicular`. Elige tu correo de soporte y contacto. Guarda.

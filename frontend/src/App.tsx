@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ToastProvider, useToast } from './components/common/Toast.tsx';
 import { UpdateProvider } from './context/UpdateContext.tsx';
+import { ConnectionNotice } from './components/ConnectionNotice.tsx';
 import { UpdateBanner } from './components/updates/UpdateBanner.tsx';
 import { UpdateDialog } from './components/updates/UpdateDialog.tsx';
 import { Navbar } from './components/layout/Navbar.tsx';
@@ -426,6 +427,7 @@ export default function App() {
           {/* Actualizaciones de escritorio (Tauri) y web/PWA: aviso discreto y
               confirmación explícita antes de descargar, instalar o recargar. */}
           <UpdateProvider>
+            {import.meta.env.PROD && import.meta.env.VITE_DEMO_MODE !== 'true' && <ConnectionNotice />}
             <AppContent />
             <UpdateBanner />
             <UpdateDialog />

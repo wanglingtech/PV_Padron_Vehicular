@@ -5,7 +5,7 @@ function setting(name: string, fallback: number, max: number) {
   return Number.isInteger(n) && n > 0 && n <= max ? n : fallback;
 }
 
-export const loginIpLimit = setting('LOGIN_IP_LIMIT', 20, 200);
+export const loginIpLimit = setting('LOGIN_IP_LIMIT', 10, 200);
 export function createCooldown(
   limit = setting('LOGIN_FAILURE_LIMIT', 3, 10),
   seconds = setting('LOGIN_COOLDOWN_SECONDS', 30, 900),

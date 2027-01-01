@@ -27,6 +27,8 @@
   "exclude": [
     "node_modules",
     "dist",
+    "dist-demo",
+    "production/app.cjs",
     "src-tauri/target",
     "src-tauri/gen"
   ]

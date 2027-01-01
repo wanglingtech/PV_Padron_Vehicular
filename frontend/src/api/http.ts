@@ -20,6 +20,8 @@
  * importa ese módulo: Vite elimina la rama al compilar.
  */
 
+import { fetchWithRecovery } from './connection.ts';
+
 /** URL base normalizada (sin barra final). Vacía = mismo origen. */
 export const API_BASE_URL: string = (
   import.meta.env?.VITE_API_BASE_URL ?? ''
@@ -54,7 +56,9 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     const { handleDemoRequest } = await import('../demo/handler.ts');
     return handleDemoRequest(path, init);
   }
-  return fetch(buildApiUrl(path), init);
+  const url = buildApiUrl(path);
+  if (import.meta.env.PROD && path.startsWith('/api/')) return fetchWithRecovery(path, url, init);
+  return fetch(url, init);
 }
 
 /**
